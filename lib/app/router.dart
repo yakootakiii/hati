@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../core/utils/stream_listenable.dart';
+import '../core/widgets/empty_state.dart';
 import '../core/widgets/surfaces.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
@@ -133,11 +134,12 @@ GoRouter router(Ref ref) {
       path: Routes.createGroup,
       builder: (_, _) => const CreateGroupScreen(),
     ),
-    GoRoute(
-      path: Routes.groupDetailPath,
-      builder: (_, state) =>
-          GroupDetailScreen(groupId: state.pathParameters['groupId']!),
-    ),
+    if (!kIsWeb)
+      GoRoute(
+        path: Routes.groupDetailPath,
+        builder: (_, state) =>
+            GroupDetailScreen(groupId: state.pathParameters['groupId']!),
+      ),
     GoRoute(
       path: Routes.groupMembersPath,
       builder: (_, state) =>
@@ -208,7 +210,10 @@ GoRouter router(Ref ref) {
       builder: (_, _) => const NotificationPrefsScreen(),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (_, _, shell) => _HomeShell(shell: shell),
+      builder: (_, state, shell) => _HomeShell(
+        shell: shell,
+        groupDetailOpen: state.pathParameters.containsKey('groupId'),
+      ),
       branches: [
         StatefulShellBranch(
           routes: [
@@ -217,10 +222,41 @@ GoRouter router(Ref ref) {
         ),
         StatefulShellBranch(
           routes: [
-            GoRoute(
-              path: Routes.groups,
-              builder: (_, _) => const GroupsListScreen(),
-            ),
+            if (kIsWeb)
+              ShellRoute(
+                builder: (_, state, child) => GroupWorkspace(
+                  selectedId: state.pathParameters['groupId'],
+                  detail: child,
+                ),
+                routes: [
+                  GoRoute(
+                    path: Routes.groups,
+                    pageBuilder: (_, state) => NoTransitionPage<void>(
+                      key: state.pageKey,
+                      child: const EmptyState(
+                        icon: Icons.groups_outlined,
+                        title: 'Choose a group',
+                        message:
+                            'Select a group to see its bills, balances and activity.',
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: Routes.groupDetailPath,
+                    pageBuilder: (_, state) => NoTransitionPage<void>(
+                      key: state.pageKey,
+                      child: GroupDetailScreen(
+                        groupId: state.pathParameters['groupId']!,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              GoRoute(
+                path: Routes.groups,
+                builder: (_, _) => const GroupsListScreen(),
+              ),
           ],
         ),
         StatefulShellBranch(
@@ -348,7 +384,9 @@ CustomTransitionPage<void> fadeThroughPage({
 /// The 3-destination navigation from spec §10: a bottom bar on phones, a
 /// side rail once there is room for one.
 class _HomeShell extends StatelessWidget {
-  const _HomeShell({required this.shell});
+  const _HomeShell({required this.shell, required this.groupDetailOpen});
+
+  final bool groupDetailOpen;
 
   final StatefulNavigationShell shell;
 
@@ -362,7 +400,7 @@ class _HomeShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final width = MediaQuery.sizeOf(context).width;
-    if (kIsWeb && width >= WebLayout.railBreakpoint) {
+    if (kIsWeb && (width >= WebLayout.railBreakpoint || groupDetailOpen)) {
       return Scaffold(body: shell);
     }
     final wide = !kIsWeb && width >= 840;

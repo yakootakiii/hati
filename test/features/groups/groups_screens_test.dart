@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hati/features/auth/domain/auth_snapshot.dart';
 import 'package:hati/features/groups/domain/group_models.dart';
+import 'package:hati/features/groups/presentation/screens/groups_list_screen.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/fake_groups_repository.dart';
@@ -26,19 +27,37 @@ void main() {
             role: 'member',
             memberCount: 2,
           ),
+          GroupSummary(
+            id: 'old-group',
+            name: 'Archived trip',
+            role: 'member',
+            memberCount: 1,
+            archivedAt: DateTime.utc(2026, 1, 1),
+          ),
         ],
       ),
       surfaceSize: const Size(1280, 800),
     );
     await harness.go('/groups');
     expect(find.text('Choose a group'), findsOneWidget);
+    final list = tester.element(find.byType(GroupsListScreen));
+    await tester.tap(find.text('Archived (1)'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Weekend trip'));
     await tester.pumpAndSettle();
-    expect(
-      harness.router.routerDelegate.currentConfiguration.last.matchedLocation,
-      '/groups/wide-group',
-    );
+    expect(harness.location, '/groups/wide-group');
     expect(find.text('Weekend trip'), findsNWidgets(2));
+    expect(tester.element(find.byType(GroupsListScreen)), same(list));
+    expect(find.text('Archived trip'), findsOneWidget);
+
+    await tester.tap(find.text('Archived trip'));
+    await tester.pumpAndSettle();
+    expect(harness.location, '/groups/old-group');
+    expect(find.text('Archived trip'), findsNWidgets(2));
+    expect(tester.element(find.byType(GroupsListScreen)), same(list));
+
+    await tester.tap(find.text('Weekend trip'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Balances'));
     await tester.pumpAndSettle();
     TabBar tabs() => tester.widget<TabBar>(find.byType(TabBar));

@@ -5,8 +5,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../app/theme/web_layout.dart';
-import '../../../../core/widgets/surfaces.dart';
 import '../../../../core/widgets/avatar_stack.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../activity/presentation/activity_controller.dart';
@@ -16,7 +14,6 @@ import '../../../bills/presentation/widgets/bills_tab.dart';
 import '../../domain/group_models.dart';
 import '../groups_controller.dart';
 import '../widgets/invite_sheet.dart';
-import 'groups_list_screen.dart';
 
 /// Group detail (spec §10). The Bills and Balances tabs fill in at M4 and the
 /// Activity feed at M7; the structure is here so those land as content, not
@@ -52,30 +49,7 @@ class GroupDetailScreen extends ConsumerWidget {
             ),
           );
         }
-        if (!kIsWeb) return _Loaded(group: group);
-        return LayoutBuilder(
-          builder: (_, constraints) {
-            return ContentWidth(
-              maxWidth: WebLayout.maxContent,
-              child: Row(
-                children: [
-                  if (constraints.maxWidth >=
-                      WebLayout.workspaceBreakpoint) ...[
-                    SizedBox(
-                      width: 304,
-                      child: GroupsListScreen(selectedId: group.id),
-                    ),
-                    const VerticalDivider(width: 1),
-                  ],
-                  Expanded(
-                    key: const ValueKey('group-detail'),
-                    child: _Loaded(key: ValueKey(group.id), group: group),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
+        return _Loaded(key: ValueKey(group.id), group: group);
       },
     );
   }

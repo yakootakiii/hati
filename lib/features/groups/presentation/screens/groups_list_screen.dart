@@ -14,7 +14,9 @@ import '../groups_controller.dart';
 import '../widgets/direct_invite_widgets.dart';
 
 class GroupsListScreen extends ConsumerWidget {
-  const GroupsListScreen({this.selectedId, super.key});
+  const GroupsListScreen({this.selectedId, this.onSelect, super.key});
+
+  final ValueChanged<String>? onSelect;
 
   final String? selectedId;
 
@@ -90,6 +92,7 @@ class GroupsListScreen extends ConsumerWidget {
                             _GroupRow(
                               group: group,
                               selected: group.id == selectedId,
+                              onSelect: onSelect,
                             ),
                         ],
                       ),
@@ -116,6 +119,7 @@ class GroupsListScreen extends ConsumerWidget {
                                 _GroupRow(
                                   group: group,
                                   selected: group.id == selectedId,
+                                  onSelect: onSelect,
                                 ),
                             ],
                           ),
@@ -162,49 +166,80 @@ class GroupsListScreen extends ConsumerWidget {
         ),
       ],
     );
-    final index = Scaffold(appBar: header, body: list);
-    if (selectedId != null) return index;
-    return LayoutBuilder(
-      builder: (_, constraints) {
-        if (constraints.maxWidth < WebLayout.workspaceBreakpoint) return index;
-        return GroupWorkspace(
-          index: index,
-          detail: const EmptyState(
-            icon: Icons.groups_outlined,
-            title: 'Choose a group',
-            message: 'Select a group to see its bills, balances and activity.',
-          ),
-        );
-      },
-    );
+    return Scaffold(appBar: header, body: list);
   }
 }
 
-/// Workspace siblings preserve independent scroll and never fetch a group
-/// detail until a group is selected via its existing route.
+/// Keeps the group list outside the detail navigator so selecting a different
+/// group only replaces the view on the right.
 class GroupWorkspace extends StatelessWidget {
-  const GroupWorkspace({required this.index, required this.detail, super.key});
+  const GroupWorkspace({
+    required this.selectedId,
+    required this.detail,
+    super.key,
+  });
 
-  final Widget index;
+  final String? selectedId;
   final Widget detail;
 
   @override
   Widget build(BuildContext context) {
     return ContentWidth(
       maxWidth: WebLayout.maxContent,
-      child: Row(
-        children: [
-          SizedBox(width: 304, child: index),
-          const VerticalDivider(width: 1),
-          Expanded(child: detail),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= WebLayout.workspaceBreakpoint;
+          return Stack(
+            children: [
+              Positioned.fill(
+                left: wide ? 305 : 0,
+                child: Offstage(
+                  offstage: !wide && selectedId == null,
+                  child: detail,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: wide ? 304 : constraints.maxWidth,
+                child: ExcludeFocus(
+                  excluding: !wide && selectedId != null,
+                  child: Offstage(
+                    offstage: !wide && selectedId != null,
+                    child: GroupsListScreen(
+                      selectedId: selectedId,
+                      onSelect: (id) {
+                        final route = Routes.groupDetail(id);
+                        if (wide) {
+                          context.go(route);
+                        } else {
+                          context.push(route);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              if (wide)
+                const Positioned(
+                  left: 304,
+                  top: 0,
+                  bottom: 0,
+                  child: VerticalDivider(width: 1),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 class _GroupRow extends StatelessWidget {
-  const _GroupRow({required this.group, required this.selected});
+  const _GroupRow({required this.group, required this.selected, this.onSelect});
+
+  final ValueChanged<String>? onSelect;
 
   final bool selected;
 
@@ -225,7 +260,12 @@ class _GroupRow extends StatelessWidget {
         child: InkWell(
           onTap: () {
             if (selected) return;
-            context.push(Routes.groupDetail(group.id));
+            final select = onSelect;
+            if (select == null) {
+              context.push(Routes.groupDetail(group.id));
+            } else {
+              select(group.id);
+            }
           },
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
