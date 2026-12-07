@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hati/core/money/money.dart';
 import 'package:hati/features/bills/domain/bill_failure.dart';
 import 'package:hati/features/bills/domain/bill_models.dart';
+import 'package:hati/features/bills/presentation/bills_controller.dart';
 import 'package:hati/features/groups/domain/group_models.dart';
 
 import '../../support/app_harness.dart';
@@ -37,16 +39,16 @@ final _members = [
 ];
 
 FakeGroupsRepository _groups() => FakeGroupsRepository(
-      groups: const [
-        GroupSummary(
-          id: 'g1',
-          name: 'Tagaytay Staycation',
-          role: 'member',
-          memberCount: 4,
-        ),
-      ],
-      members: _members,
-    );
+  groups: const [
+    GroupSummary(
+      id: 'g1',
+      name: 'Tagaytay Staycation',
+      role: 'member',
+      memberCount: 4,
+    ),
+  ],
+  members: _members,
+);
 
 void main() {
   group('Home (spec §10)', () {
@@ -68,9 +70,43 @@ void main() {
       );
 
       expect(find.text('You owe'), findsOneWidget);
-      expect(find.text("You're owed"), findsOneWidget);
+      expect(
+        find.text(kIsWeb ? "You are owed" : "You're owed"),
+        findsOneWidget,
+      );
       expect(find.text('₱3,125.00'), findsWidgets);
     });
+
+    testWidgets('web presents the exact signed net alongside gross amounts', (
+      tester,
+    ) async {
+      final data = FakeBillsRepository(
+        balances: [
+          const GroupBalance(
+            groupId: 'g1',
+            groupName: 'Trip',
+            owedByMe: Money(339859),
+            owedToMe: Money(532000),
+          ),
+        ],
+      );
+      final harness = await pumpApp(
+        tester,
+        session: signedInAs('carlo'),
+        groups: _groups(),
+        bills: data,
+        surfaceSize: const Size(320, 740),
+      );
+      expect(find.text('Net balance'), findsOneWidget);
+      expect(find.text('+₱1,921.41'), findsWidgets);
+      expect(find.text('₱3,398.59'), findsOneWidget);
+      expect(find.text('₱5,320.00'), findsOneWidget);
+      data.balances[0] = data.balances[0].copyWith(owedToMe: Money.zero);
+      harness.container.invalidate(myBalancesProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('−₱3,398.59'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    }, skip: !kIsWeb);
 
     testWidgets('celebrates when nothing is outstanding', (tester) async {
       await pumpApp(
@@ -89,7 +125,10 @@ void main() {
         ),
       );
 
-      expect(find.text("You're all square!"), findsOneWidget);
+      expect(
+        find.text(kIsWeb ? "You're all settled!" : "You're all square!"),
+        findsOneWidget,
+      );
     });
 
     testWidgets('lists what needs attention', (tester) async {
@@ -166,8 +205,9 @@ void main() {
   });
 
   group('Bills tab', () {
-    testWidgets('offers one clear action when there are no bills',
-        (tester) async {
+    testWidgets('offers one clear action when there are no bills', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('carlo'),
@@ -206,8 +246,9 @@ void main() {
   });
 
   group('Balances tab', () {
-    testWidgets('lists who owes whom, per bill, without netting',
-        (tester) async {
+    testWidgets('lists who owes whom, per bill, without netting', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('carlo'),

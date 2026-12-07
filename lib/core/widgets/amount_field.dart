@@ -45,7 +45,9 @@ class _AmountFieldState extends State<AmountField> {
     // Follow programmatic changes (the derived total in itemized mode) without
     // fighting the user while they are typing.
     if (!widget.enabled && widget.initial != oldWidget.initial) {
-      _controller.text = widget.initial.isZero ? '' : widget.initial.formatBare();
+      _controller.text = widget.initial.isZero
+          ? ''
+          : widget.initial.formatBare();
     }
   }
 
@@ -63,9 +65,7 @@ class _AmountFieldState extends State<AmountField> {
       autofocus: widget.autofocus,
       textAlign: widget.textAlign,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-      ],
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))],
       decoration: InputDecoration(
         labelText: widget.label,
         prefixText: '₱ ',
@@ -89,6 +89,7 @@ class AmountText extends StatelessWidget {
     this.style,
     this.color,
     this.semanticsPrefix,
+    this.showSign = false,
     super.key,
   });
 
@@ -96,10 +97,13 @@ class AmountText extends StatelessWidget {
   final TextStyle? style;
   final Color? color;
   final String? semanticsPrefix;
+  final bool showSign;
 
   @override
   Widget build(BuildContext context) {
-    final text = amount.format();
+    final text = showSign && !amount.isZero
+        ? '${amount.isPositive ? '+' : '−'}${amount.abs.format()}'
+        : amount.format();
     return Text(
       text,
       style: (style ?? Theme.of(context).textTheme.bodyMedium)?.copyWith(

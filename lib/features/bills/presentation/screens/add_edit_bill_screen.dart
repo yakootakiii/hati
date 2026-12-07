@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../../core/images/image_models.dart';
 import '../../../../core/images/image_service.dart';
 import '../../../../core/split/split.dart';
@@ -36,9 +38,8 @@ class AddEditBillScreen extends ConsumerWidget {
     if (userId == null) return const SizedBox.shrink();
 
     return members.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => Scaffold(
         appBar: AppBar(),
         body: ErrorRetry(
@@ -85,11 +86,11 @@ class _FormState extends ConsumerState<_Form> {
   static const int maxReceipts = 5;
 
   BillForm get _controller => ref.read(
-        billFormProvider(
-          groupId: widget.groupId,
-          currentUserId: widget.currentUserId,
-        ).notifier,
-      );
+    billFormProvider(
+      groupId: widget.groupId,
+      currentUserId: widget.currentUserId,
+    ).notifier,
+  );
 
   @override
   void dispose() {
@@ -118,17 +119,20 @@ class _FormState extends ConsumerState<_Form> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final args = (groupId: widget.groupId, currentUserId: widget.currentUserId);
-    final form = ref.watch(billFormProvider(
-      groupId: args.groupId,
-      currentUserId: args.currentUserId,
-    ));
+    final form = ref.watch(
+      billFormProvider(
+        groupId: args.groupId,
+        currentUserId: args.currentUserId,
+      ),
+    );
     final actionState = ref.watch(billActionsProvider);
 
     if (widget.billId != null) {
       final existing = ref.watch(billDetailProvider(widget.billId!));
       if (existing.hasValue) {
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => _seed(existing.value));
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _seed(existing.value),
+        );
       }
       if (existing.isLoading) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -138,173 +142,191 @@ class _FormState extends ConsumerState<_Form> {
     }
 
     final preview = previewSplit(form, widget.members);
-    final canSave = form.title.trim().isNotEmpty &&
+    final canSave =
+        form.title.trim().isNotEmpty &&
         preview.result != null &&
         !actionState.isLoading;
     final serverError = _serverError;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(form.isEditing ? 'Edit bill' : 'Add bill'),
-      ),
+      appBar: AppBar(title: Text(form.isEditing ? 'Edit bill' : 'Add bill')),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: kPagePadding,
-          child: FilledButton(
-            onPressed: canSave ? _save : null,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: actionState.isLoading
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      if (_uploadProgress != null) ...[
-                        const SizedBox(width: kSpace * 1.5),
-                        Text(_uploadProgress!),
+        child: FormColumn(
+          child: Padding(
+            padding: kPagePadding,
+            child: FilledButton(
+              onPressed: canSave ? _save : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: actionState.isLoading
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        if (_uploadProgress != null) ...[
+                          const SizedBox(width: kSpace * 1.5),
+                          Text(_uploadProgress!),
+                        ],
                       ],
-                    ],
-                  )
-                : Text(form.isEditing ? 'Save changes' : 'Add bill'),
+                    )
+                  : Text(form.isEditing ? 'Save changes' : 'Add bill'),
+            ),
           ),
         ),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: kPagePadding,
-          children: [
-            if (serverError != null) ...[
-              Container(
-                padding: const EdgeInsets.all(kSpace * 1.5),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(kRadiusMd),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.error_outline,
-                        color: theme.colorScheme.onErrorContainer, size: 20),
-                    const SizedBox(width: kSpace * 1.5),
-                    Expanded(
-                      child: Text(
-                        serverError,
-                        style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
+        child: FormColumn(
+          child: ListView(
+            key: const ValueKey('bill-form-scroll'),
+            padding: kPagePadding,
+            children: [
+              if (serverError != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(kSpace * 1.5),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(kRadiusMd),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.error_outline,
+                        color: theme.colorScheme.onErrorContainer,
+                        size: 20,
+                      ),
+                      const SizedBox(width: kSpace * 1.5),
+                      Expanded(
+                        child: Text(
+                          serverError,
+                          style: TextStyle(
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(height: kSpace * 2),
+              ],
+
+              if (kIsWeb)
+                const SectionHeader(
+                  'Bill details',
+                  padding: EdgeInsets.only(bottom: 12),
+                ),
+              TextField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'What was it for?',
+                  hintText: 'Airbnb – 2 nights',
+                ),
+                onChanged: _controller.setTitle,
+              ),
+
+              AmountField(
+                label: 'Total',
+                initial: form.total,
+                enabled: form.mode != SplitMode.itemized,
+                helperText: form.mode == SplitMode.itemized
+                    ? 'Worked out from the items below'
+                    : null,
+                onChanged: _controller.setTotal,
               ),
               const SizedBox(height: kSpace * 2),
-            ],
 
-            TextField(
-              controller: _titleController,
-              textCapitalization: TextCapitalization.sentences,
-              maxLength: 120,
-              decoration: const InputDecoration(
-                labelText: 'What was it for?',
-                hintText: 'Airbnb – 2 nights',
-              ),
-              onChanged: _controller.setTitle,
-            ),
-
-            AmountField(
-              label: 'Total',
-              initial: form.total,
-              enabled: form.mode != SplitMode.itemized,
-              helperText: form.mode == SplitMode.itemized
-                  ? 'Worked out from the items below'
-                  : null,
-              onChanged: _controller.setTotal,
-            ),
-            const SizedBox(height: kSpace * 2),
-
-            // Stacked rather than side by side: at phone width and 200% text
-            // the two fields together have nowhere to go.
-            _DateField(date: form.billDate, onChanged: _controller.setDate),
-            const SizedBox(height: kSpace * 2),
-            DropdownButtonFormField<String>(
-              initialValue: form.paidBy,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Paid by'),
-              items: [
-                for (final member in canonicalMemberOrder(widget.members))
-                  DropdownMenuItem(
-                    value: member.userId,
-                    child: Text(
-                      member.userId == widget.currentUserId
-                          ? 'Me'
-                          : member.displayName,
-                      overflow: TextOverflow.ellipsis,
+              // Stacked rather than side by side: at phone width and 200% text
+              // the two fields together have nowhere to go.
+              _DateField(date: form.billDate, onChanged: _controller.setDate),
+              const SizedBox(height: kSpace * 2),
+              DropdownButtonFormField<String>(
+                initialValue: form.paidBy,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Paid by'),
+                items: [
+                  for (final member in canonicalMemberOrder(widget.members))
+                    DropdownMenuItem(
+                      value: member.userId,
+                      child: Text(
+                        member.userId == widget.currentUserId
+                            ? 'Me'
+                            : member.displayName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) _controller.setPaidBy(value);
-              },
-            ),
-            const SizedBox(height: kSpace * 2),
-
-            DropdownButtonFormField<String>(
-              initialValue: form.category,
-              decoration: const InputDecoration(labelText: 'Category'),
-              items: const [
-                DropdownMenuItem(value: null, child: Text('None')),
-                DropdownMenuItem(value: 'lodging', child: Text('Lodging')),
-                DropdownMenuItem(value: 'food', child: Text('Food')),
-                DropdownMenuItem(value: 'transport', child: Text('Transport')),
-                DropdownMenuItem(value: 'utilities', child: Text('Utilities')),
-                DropdownMenuItem(value: 'other', child: Text('Other')),
-              ],
-              onChanged: _controller.setCategory,
-            ),
-            const SizedBox(height: kSpace * 2),
-
-            TextField(
-              controller: _notesController,
-              maxLines: 2,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Notes',
-                alignLabelWithHint: true,
+                ],
+                onChanged: (value) {
+                  if (value != null) _controller.setPaidBy(value);
+                },
               ),
-              onChanged: _controller.setNotes,
-            ),
+              const SizedBox(height: kSpace * 2),
 
-            const Divider(height: kSpace * 5),
-            _ReceiptsRow(
-              receipts: _receipts,
-              progress: _uploadProgress,
-              onAdd: _addReceipt,
-              onRemove: (index) => setState(() => _receipts.removeAt(index)),
-              max: maxReceipts,
-            ),
+              DropdownButtonFormField<String>(
+                initialValue: form.category,
+                isExpanded: kIsWeb,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: const [
+                  DropdownMenuItem(value: null, child: Text('None')),
+                  DropdownMenuItem(value: 'lodging', child: Text('Lodging')),
+                  DropdownMenuItem(value: 'food', child: Text('Food')),
+                  DropdownMenuItem(
+                    value: 'transport',
+                    child: Text('Transport'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'utilities',
+                    child: Text('Utilities'),
+                  ),
+                  DropdownMenuItem(value: 'other', child: Text('Other')),
+                ],
+                onChanged: _controller.setCategory,
+              ),
+              const SizedBox(height: kSpace * 2),
 
-            const Divider(height: kSpace * 5),
+              TextField(
+                controller: _notesController,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Notes',
+                  alignLabelWithHint: true,
+                ),
+                onChanged: _controller.setNotes,
+              ),
 
-            SplitSection(
-              groupId: widget.groupId,
-              currentUserId: widget.currentUserId,
-              members: widget.members,
-            ),
-
-            if (form.mode == SplitMode.itemized) ...[
               const Divider(height: kSpace * 5),
-              ItemizedEditor(
+              _ReceiptsRow(
+                receipts: _receipts,
+                progress: _uploadProgress,
+                onAdd: _addReceipt,
+                onRemove: (index) => setState(() => _receipts.removeAt(index)),
+                max: maxReceipts,
+              ),
+
+              const Divider(height: kSpace * 5),
+              SplitSection(
                 groupId: widget.groupId,
                 currentUserId: widget.currentUserId,
                 members: widget.members,
               ),
-            ],
 
-            const SizedBox(height: kSpace * 4),
-          ],
+              if (form.mode == SplitMode.itemized) ...[
+                const Divider(height: kSpace * 5),
+                ItemizedEditor(
+                  groupId: widget.groupId,
+                  currentUserId: widget.currentUserId,
+                  members: widget.members,
+                ),
+              ],
+
+              const SizedBox(height: kSpace * 4),
+            ],
+          ),
         ),
       ),
     );
@@ -323,10 +345,12 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   Future<void> _save() async {
-    final form = ref.read(billFormProvider(
-      groupId: widget.groupId,
-      currentUserId: widget.currentUserId,
-    ));
+    final form = ref.read(
+      billFormProvider(
+        groupId: widget.groupId,
+        currentUserId: widget.currentUserId,
+      ),
+    );
     final draft = buildDraft(form, widget.members);
     if (draft == null) return;
 
@@ -399,7 +423,6 @@ class _DateField extends StatelessWidget {
     );
   }
 }
-
 
 /// Receipt photos for the bill (spec §10, §12.11).
 class _ReceiptsRow extends StatelessWidget {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hati/core/money/money.dart';
@@ -145,7 +146,20 @@ void main() {
       expect(find.text('You owe Bea'), findsWidgets);
       expect(find.text('0917 123 4567'), findsOneWidget);
       expect(find.text('Open GCash'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, "I've paid"), findsOneWidget);
+      final submit = find.widgetWithText(FilledButton, "I've paid");
+      if (submit.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          submit,
+          240,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('settlement-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      }
+      expect(submit, findsOneWidget);
     });
 
     testWidgets('a payer with no details still lets you mark it paid', (
@@ -165,7 +179,16 @@ void main() {
         findsOneWidget,
       );
 
-      await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Other'));
+      if (kIsWeb) {
+        await _tapVisible(
+          tester,
+          find.byType(DropdownButtonFormField<PaymentMethodType>),
+        );
+        await tester.tap(find.text('Other').last);
+        await tester.pumpAndSettle();
+      } else {
+        await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'Other'));
+      }
       await _attachProof(tester);
       await _tapVisible(tester, find.widgetWithText(FilledButton, "I've paid"));
 
@@ -186,13 +209,21 @@ void main() {
       await harness.go('/bills/bill-1');
       await _tapVisible(tester, find.widgetWithText(FilledButton, 'Settle up'));
 
-      await tester.ensureVisible(
-        find.widgetWithText(TextField, 'Reference number'),
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Reference number'),
-        'REF123',
-      );
+      final reference = find.widgetWithText(TextField, 'Reference number');
+      if (reference.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          reference,
+          240,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('settlement-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      }
+      await tester.ensureVisible(reference);
+      await tester.enterText(reference, 'REF123');
       await _attachProof(tester);
       await _tapVisible(tester, find.widgetWithText(FilledButton, "I've paid"));
 
@@ -201,7 +232,14 @@ void main() {
       expect(harness.payments.lastArgs['referenceNo'], 'REF123');
       expect(harness.payments.lastArgs['billShareId'], 's2');
       expect(harness.payments.lastArgs['proofPath'], startsWith('g1/'));
-      expect(find.text('Marked as paid — Bea will confirm.'), findsOneWidget);
+      expect(
+        find.text(
+          kIsWeb
+              ? 'Payment recorded. Awaiting confirmation.'
+              : 'Marked as paid — Bea will confirm.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -222,12 +260,22 @@ void main() {
       await _tapVisible(tester, find.widgetWithText(FilledButton, 'Settle up'));
 
       expect(find.text("Pay through any of Bea's wallets."), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'GCash'), findsOneWidget);
-      expect(find.widgetWithText(ChoiceChip, 'GoTyme'), findsOneWidget);
+      if (kIsWeb) {
+        expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+      } else {
+        expect(find.widgetWithText(ChoiceChip, 'GCash'), findsOneWidget);
+        expect(find.widgetWithText(ChoiceChip, 'GoTyme'), findsOneWidget);
+      }
       // The default wallet is on show first.
       expect(find.text('0917 123 4567'), findsOneWidget);
 
-      await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'GoTyme'));
+      if (kIsWeb) {
+        await _tapVisible(tester, find.byType(DropdownButtonFormField<String>));
+        await tester.tap(find.text('GoTyme').last);
+        await tester.pumpAndSettle();
+      } else {
+        await _tapVisible(tester, find.widgetWithText(ChoiceChip, 'GoTyme'));
+      }
       expect(find.text('0998 765 4321'), findsOneWidget);
       expect(find.text('0917 123 4567'), findsNothing);
 

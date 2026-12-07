@@ -28,16 +28,16 @@ final _members = [
 ];
 
 FakeGroupsRepository _groups() => FakeGroupsRepository(
-      groups: const [
-        GroupSummary(
-          id: 'g1',
-          name: 'Tagaytay Staycation',
-          role: 'member',
-          memberCount: 2,
-        ),
-      ],
-      members: _members,
-    );
+  groups: const [
+    GroupSummary(
+      id: 'g1',
+      name: 'Tagaytay Staycation',
+      role: 'member',
+      memberCount: 2,
+    ),
+  ],
+  members: _members,
+);
 
 /// The test surface is 800x600, so anything down the page needs bringing into
 /// view before it can be tapped.
@@ -68,11 +68,17 @@ Future<void> scrollTo(
   double delta = 200,
 }) async {
   if (finder.evaluate().isNotEmpty) return;
-  await tester.scrollUntilVisible(
-    finder,
-    delta,
-    scrollable: find.byType(Scrollable).first,
-  );
+  final scrollable = find
+      .descendant(
+        of: find.byKey(const ValueKey('bill-form-scroll')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  if (delta < 0) {
+    tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+  } else {
+    await tester.scrollUntilVisible(finder, delta, scrollable: scrollable);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -133,8 +139,9 @@ void main() {
       expect(find.text('0 of 5'), findsOneWidget);
     });
 
-    testWidgets('saving uploads under the group and bill, then records them',
-        (tester) async {
+    testWidgets('saving uploads under the group and bill, then records them', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('bea'),
@@ -142,7 +149,11 @@ void main() {
       );
       await harness.go('/groups/g1/bills/new');
 
-      await enterTextVisible(tester, find.widgetWithText(TextField, 'What was it for?'), 'Airbnb');
+      await enterTextVisible(
+        tester,
+        find.widgetWithText(TextField, 'What was it for?'),
+        'Airbnb',
+      );
       await enterTextVisible(
         tester,
         find.widgetWithText(TextFormField, 'Total'),
@@ -162,14 +173,16 @@ void main() {
       expect(
         upload.path,
         startsWith('g1/new-bill-id/'),
-        reason: 'the policy authorises on the group id, and the bill id '
+        reason:
+            'the policy authorises on the group id, and the bill id '
             'groups the receipts',
       );
       expect(harness.bills.attachedPaths, [upload.path]);
     });
 
-    testWidgets('a failed upload is reported and leaves the bill in place',
-        (tester) async {
+    testWidgets('a failed upload is reported and leaves the bill in place', (
+      tester,
+    ) async {
       final storage = FakeAttachmentStorage()
         ..failWith = const AttachmentFailure('bucket full');
 
@@ -181,7 +194,11 @@ void main() {
       );
       await harness.go('/groups/g1/bills/new');
 
-      await enterTextVisible(tester, find.widgetWithText(TextField, 'What was it for?'), 'Airbnb');
+      await enterTextVisible(
+        tester,
+        find.widgetWithText(TextField, 'What was it for?'),
+        'Airbnb',
+      );
       await enterTextVisible(
         tester,
         find.widgetWithText(TextFormField, 'Total'),
@@ -230,8 +247,9 @@ void main() {
   });
 
   group('payment proof', () {
-    testWidgets('attaching a screenshot uploads it under the group',
-        (tester) async {
+    testWidgets('attaching a screenshot uploads it under the group', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('carlo'),
@@ -242,7 +260,10 @@ void main() {
 
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Settle up'));
 
-      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Attach screenshot'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Attach screenshot'),
+      );
       await tapVisible(tester, find.text('Choose from gallery'));
 
       await tapVisible(tester, find.widgetWithText(FilledButton, "I've paid"));
@@ -255,8 +276,9 @@ void main() {
       expect(harness.payments.lastArgs['proofPath'], upload.path);
     });
 
-    testWidgets("I've paid stays disabled until a screenshot is attached",
-        (tester) async {
+    testWidgets("I've paid stays disabled until a screenshot is attached", (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('carlo'),
@@ -282,14 +304,18 @@ void main() {
       expect(harness.storage.uploads, isEmpty);
       expect(harness.payments.calls, isNot(contains('markPaid')));
 
-      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Attach screenshot'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Attach screenshot'),
+      );
       await tapVisible(tester, find.text('Choose from gallery'));
 
       expect(tester.widget<FilledButton>(paid).onPressed, isNotNull);
     });
 
-    testWidgets('removing the screenshot disables I\'ve paid again',
-        (tester) async {
+    testWidgets('removing the screenshot disables I\'ve paid again', (
+      tester,
+    ) async {
       await pumpApp(
         tester,
         session: signedInAs('carlo'),
@@ -298,7 +324,10 @@ void main() {
       ).then((h) => h.go('/bills/bill-1'));
 
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Settle up'));
-      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Attach screenshot'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Attach screenshot'),
+      );
       await tapVisible(tester, find.text('Choose from gallery'));
 
       final paid = find.widgetWithText(FilledButton, "I've paid");
@@ -310,8 +339,9 @@ void main() {
   });
 
   group('payment method QR', () {
-    testWidgets('a QR is uploaded under the owner id before the row is saved',
-        (tester) async {
+    testWidgets('a QR is uploaded under the owner id before the row is saved', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedInAs('bea'),
@@ -322,10 +352,21 @@ void main() {
 
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Add method'));
 
-      await enterTextVisible(tester, find.widgetWithText(TextFormField, 'Account name'), 'Bea Reyes');
-      await enterTextVisible(tester, find.widgetWithText(TextFormField, 'Mobile number'), '09171234567');
+      await enterTextVisible(
+        tester,
+        find.widgetWithText(TextFormField, 'Account name'),
+        'Bea Reyes',
+      );
+      await enterTextVisible(
+        tester,
+        find.widgetWithText(TextFormField, 'Mobile number'),
+        '09171234567',
+      );
 
-      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Add QR screenshot'));
+      await tapVisible(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Add QR screenshot'),
+      );
       await tapVisible(tester, find.text('Choose from gallery'));
 
       await tapVisible(tester, find.widgetWithText(FilledButton, 'Save'));

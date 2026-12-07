@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../domain/notification_models.dart';
 import '../notifications_controller.dart';
 
@@ -25,44 +26,46 @@ class NotificationPrefsScreen extends ConsumerWidget {
           message: 'Could not load your preferences.',
           onRetry: () => ref.invalidate(notificationPrefsProvider),
         ),
-        data: (current) => ListView(
-          children: [
-            _Switch(
-              title: 'New and changed bills',
-              subtitle: 'When someone adds, edits or voids a bill you are on',
-              value: current.newBill,
-              onChanged: (value) =>
-                  _save(ref, current.copyWith(newBill: value)),
-            ),
-            _Switch(
-              title: 'Someone says they paid',
-              subtitle: 'When a payment needs your confirmation',
-              value: current.paymentMarked,
-              onChanged: (value) =>
-                  _save(ref, current.copyWith(paymentMarked: value)),
-            ),
-            _Switch(
-              title: 'Your payment was decided',
-              subtitle: 'When a payment of yours is confirmed or rejected',
-              value: current.paymentConfirmed,
-              onChanged: (value) =>
-                  _save(ref, current.copyWith(paymentConfirmed: value)),
-            ),
-            _Switch(
-              title: 'Comments',
-              subtitle: 'When someone comments on a bill you are on',
-              value: current.comments,
-              onChanged: (value) =>
-                  _save(ref, current.copyWith(comments: value)),
-            ),
-            _Switch(
-              title: 'Reminders and nudges',
-              subtitle: 'When something has been unpaid for a while',
-              value: current.reminders,
-              onChanged: (value) =>
-                  _save(ref, current.copyWith(reminders: value)),
-            ),
-          ],
+        data: (current) => FormColumn(
+          child: ListView(
+            children: [
+              _Switch(
+                title: 'New and changed bills',
+                subtitle: 'When someone adds, edits or voids a bill you are on',
+                value: current.newBill,
+                onChanged: (value) =>
+                    _save(ref, current.copyWith(newBill: value)),
+              ),
+              _Switch(
+                title: 'Someone says they paid',
+                subtitle: 'When a payment needs your confirmation',
+                value: current.paymentMarked,
+                onChanged: (value) =>
+                    _save(ref, current.copyWith(paymentMarked: value)),
+              ),
+              _Switch(
+                title: 'Your payment was decided',
+                subtitle: 'When a payment of yours is confirmed or rejected',
+                value: current.paymentConfirmed,
+                onChanged: (value) =>
+                    _save(ref, current.copyWith(paymentConfirmed: value)),
+              ),
+              _Switch(
+                title: 'Comments',
+                subtitle: 'When someone comments on a bill you are on',
+                value: current.comments,
+                onChanged: (value) =>
+                    _save(ref, current.copyWith(comments: value)),
+              ),
+              _Switch(
+                title: 'Reminders and nudges',
+                subtitle: 'When something has been unpaid for a while',
+                value: current.reminders,
+                onChanged: (value) =>
+                    _save(ref, current.copyWith(reminders: value)),
+              ),
+            ],
+          ),
         ),
       ),
     );

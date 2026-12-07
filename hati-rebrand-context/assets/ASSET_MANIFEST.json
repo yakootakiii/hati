@@ -1,0 +1,56 @@
+[
+  {
+    "path": "assets/references/approved-wordmark-navy.png",
+    "original": "a_clean_minimalist_logo_on_a_white_background_th.png",
+    "status": "Approved logo geometry; raster reference",
+    "dimensions": [
+      1254,
+      1254
+    ]
+  },
+  {
+    "path": "assets/references/canonical-otter-campaign.png",
+    "original": "a_clean_flat_vector_illustration_in_a_branded_sty.png",
+    "status": "Approved mascot appearance; composite campaign, not isolated mascot",
+    "dimensions": [
+      1448,
+      1086
+    ]
+  },
+  {
+    "path": "assets/references/palette-typography-board.png",
+    "original": "a_clean_modern_brand_identity_presentation_board.png",
+    "status": "Reference for palette and typography only; board layout not approved for UI",
+    "dimensions": [
+      1536,
+      1024
+    ]
+  },
+  {
+    "path": "assets/references/refined-brand-board.png",
+    "original": "a_polished_modern_brand_identity_mockup_for_hati.png",
+    "status": "Conceptual applications; not actual app or payment product",
+    "dimensions": [
+      1672,
+      941
+    ]
+  },
+  {
+    "path": "assets/references/alternate-campaign.png",
+    "original": "a_clean_modern_flat_vector_cartoon_illustratio.png",
+    "status": "Optional campaign concept; canonical otter takes priority",
+    "dimensions": [
+      1448,
+      1086
+    ]
+  },
+  {
+    "path": "assets/derived/approved-wordmark-navy-600.png",
+    "original": "a_clean_minimalist_logo_on_a_white_background_th.png",
+    "status": "Resized approved raster reference, white background; not SVG",
+    "dimensions": [
+      600,
+      600
+    ]
+  }
+]

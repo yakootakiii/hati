@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/surfaces.dart';
 
 /// Shared layout for the auth screens: centred, scrollable so it survives 200%
 /// text scale, and capped in width so it doesn't sprawl on a tablet.
@@ -41,7 +43,19 @@ class AuthScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(title, style: theme.textTheme.headlineSmall),
+                  if (kIsWeb) ...[
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: BrandWordmark(),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                  Text(
+                    title,
+                    style: kIsWeb
+                        ? theme.textTheme.headlineLarge
+                        : theme.textTheme.headlineSmall,
+                  ),
                   if (subtitle != null) ...[
                     const SizedBox(height: kSpace),
                     Text(
@@ -76,26 +90,33 @@ class AuthErrorBanner extends StatelessWidget {
     if (message == null) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: kSpace * 2),
-      child: Container(
-        padding: const EdgeInsets.all(kSpace * 1.5),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(kRadiusMd),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, color: scheme.onErrorContainer, size: 20),
-            const SizedBox(width: kSpace * 1.5),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(color: scheme.onErrorContainer),
+    return Semantics(
+      liveRegion: kIsWeb,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: kSpace * 2),
+        child: Container(
+          padding: const EdgeInsets.all(kSpace * 1.5),
+          decoration: BoxDecoration(
+            color: scheme.errorContainer,
+            borderRadius: BorderRadius.circular(kRadiusMd),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.error_outline,
+                color: scheme.onErrorContainer,
+                size: 20,
               ),
-            ),
-          ],
+              const SizedBox(width: kSpace * 1.5),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

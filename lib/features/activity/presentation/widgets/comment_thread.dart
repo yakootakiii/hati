@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -104,7 +105,8 @@ class _CommentThreadState extends ConsumerState<CommentThread> {
                 maxLength: 1000,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  hintText: 'Add a comment',
+                  labelText: kIsWeb ? 'Add a comment' : null,
+                  hintText: kIsWeb ? null : 'Add a comment',
                   counterText: '',
                 ),
               ),
@@ -169,13 +171,15 @@ class _CommentRow extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       isMine ? 'You' : comment.author,
                       style: theme.textTheme.labelLarge,
                     ),
-                    const SizedBox(width: kSpace),
                     Text(
                       DateFormat.MMMd(
                         'en_PH',
@@ -185,7 +189,6 @@ class _CommentRow extends ConsumerWidget {
                       ),
                     ),
                     if (comment.wasEdited) ...[
-                      const SizedBox(width: kSpace / 2),
                       Text(
                         '(edited)',
                         style: theme.textTheme.bodySmall?.copyWith(

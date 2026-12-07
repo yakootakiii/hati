@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,7 +22,7 @@ class HatiApp extends ConsumerWidget {
 
     if (!ref.watch(isBackendConfiguredProvider)) {
       return MaterialApp(
-        title: 'Hati',
+        title: kIsWeb ? 'hati' : 'Hati',
         debugShowCheckedModeBanner: false,
         theme: light,
         darkTheme: dark,
@@ -36,7 +37,7 @@ class HatiApp extends ConsumerWidget {
     ref.watch(inviteLinkRouterProvider);
 
     return MaterialApp.router(
-      title: 'Hati',
+      title: kIsWeb ? 'hati' : 'Hati',
       debugShowCheckedModeBanner: false,
       routerConfig: ref.watch(routerProvider),
       theme: light,

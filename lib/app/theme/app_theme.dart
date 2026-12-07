@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'semantic_colors.dart';
+import 'web_brand.dart';
 
 // ---------------------------------------------------------------------------
 // Design tokens (DECISIONS D-59)
@@ -19,10 +21,10 @@ const EdgeInsets kPagePadding = EdgeInsets.all(16);
 
 /// Corner radii. Small for chips and tags, medium for controls, large for
 /// containers, extra-large only for sheets and dialogs — nothing is a pill.
-const double kRadiusSm = 6;
-const double kRadiusMd = 10;
-const double kRadiusLg = 14;
-const double kRadiusXl = 20;
+const double kRadiusSm = kIsWeb ? 8 : 6;
+const double kRadiusMd = kIsWeb ? 12 : 10;
+const double kRadiusLg = kIsWeb ? 16 : 14;
+const double kRadiusXl = kIsWeb ? 24 : 20;
 
 /// The widest a reading column gets on a tablet or desktop.
 const double kContentMaxWidth = 720;
@@ -108,35 +110,43 @@ abstract final class _Palette {
 
   /// The page behind grouped content: a step below the surface in light mode,
   /// the darkest step in dark mode.
-  static Color canvas(Brightness b) => b == Brightness.light
-      ? const Color(0xFFF6F5F3)
-      : const Color(0xFF0E0E0D);
+  static Color canvas(Brightness b) =>
+      b == Brightness.light ? const Color(0xFFF6F5F3) : const Color(0xFF0E0E0D);
 }
 
 abstract final class AppTheme {
   /// The colour scheme for [brightness]. Fixed rather than taken from the
   /// wallpaper, so Hati looks like Hati on every phone (DECISIONS D-59).
-  static ColorScheme schemeFor(Brightness brightness) =>
-      brightness == Brightness.light ? _Palette.light : _Palette.dark;
+  static ColorScheme schemeFor(Brightness brightness) {
+    final base = brightness == Brightness.light
+        ? _Palette.light
+        : _Palette.dark;
+    return kIsWeb ? WebBrand.scheme(base) : base;
+  }
 
   static ThemeData build({required Brightness brightness}) {
     final scheme = schemeFor(brightness);
-    final canvas = _Palette.canvas(brightness);
+    final canvas = kIsWeb
+        ? WebBrand.canvas(brightness)
+        : _Palette.canvas(brightness);
     final text = _textTheme(scheme);
 
     const controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(kRadiusMd)),
     );
     final hairline = BorderSide(color: scheme.outlineVariant);
+    final focus = scheme.primary.withValues(alpha: 0.2);
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       brightness: brightness,
       fontFamily: 'Inter',
+      fontFamilyFallback: kIsWeb ? const ['Arial', 'sans-serif'] : null,
       textTheme: text,
       scaffoldBackgroundColor: canvas,
       canvasColor: canvas,
+      focusColor: kIsWeb ? focus : null,
       splashFactory: InkRipple.splashFactory,
       extensions: [MoneyColors.fromScheme(scheme)],
 
@@ -145,12 +155,13 @@ abstract final class AppTheme {
         foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        toolbarHeight: kIsWeb ? 64 : null,
         // A hairline-soft shadow once content scrolls underneath.
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: kIsWeb ? 0 : 1,
         shadowColor: scheme.outline,
         centerTitle: false,
         titleSpacing: 16,
-        titleTextStyle: text.titleLarge,
+        titleTextStyle: kIsWeb ? text.headlineSmall : text.titleLarge,
       ),
 
       navigationBarTheme: NavigationBarThemeData(
@@ -186,18 +197,21 @@ abstract final class AppTheme {
         indicatorShape: controlShape,
         selectedIconTheme: IconThemeData(color: scheme.primary),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-        selectedLabelTextStyle:
-            text.labelMedium?.copyWith(fontWeight: FontWeight.w600),
-        unselectedLabelTextStyle:
-            text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+        selectedLabelTextStyle: text.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelTextStyle: text.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
 
       tabBarTheme: TabBarThemeData(
         labelColor: scheme.onSurface,
         unselectedLabelColor: scheme.onSurfaceVariant,
         labelStyle: text.titleSmall,
-        unselectedLabelStyle:
-            text.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+        unselectedLabelStyle: text.titleSmall?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
         indicatorSize: TabBarIndicatorSize.label,
         indicator: UnderlineTabIndicator(
           borderSide: BorderSide(color: scheme.primary, width: 2),
@@ -218,13 +232,13 @@ abstract final class AppTheme {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadiusLg),
-          side: hairline,
+          side: kIsWeb ? BorderSide.none : hairline,
         ),
       ),
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 46),
+          minimumSize: const Size(64, kIsWeb ? 48 : 46),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: controlShape,
           textStyle: text.labelLarge,
@@ -233,17 +247,17 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 46),
+          minimumSize: const Size(64, kIsWeb ? 48 : 46),
           padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: controlShape,
-          foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outline),
+          foregroundColor: kIsWeb ? scheme.primary : scheme.onSurface,
+          side: BorderSide(color: kIsWeb ? scheme.primary : scheme.outline),
           textStyle: text.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 40),
+          minimumSize: const Size(48, kIsWeb ? 44 : 40),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(kRadiusSm + 2)),
@@ -254,16 +268,17 @@ abstract final class AppTheme {
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           foregroundColor: scheme.onSurfaceVariant,
+          minimumSize: kIsWeb ? const Size.square(44) : null,
           shape: controlShape,
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
-        elevation: 2,
-        focusElevation: 3,
-        hoverElevation: 3,
-        highlightElevation: 3,
+        elevation: kIsWeb ? 0 : 2,
+        focusElevation: kIsWeb ? 0 : 3,
+        hoverElevation: kIsWeb ? 0 : 3,
+        highlightElevation: kIsWeb ? 0 : 3,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(kRadiusLg)),
         ),
@@ -306,27 +321,32 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: kIsWeb ? 16 : 14,
+        ),
+        floatingLabelBehavior: kIsWeb ? FloatingLabelBehavior.always : null,
         labelStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         floatingLabelStyle: WidgetStateTextStyle.resolveWith(
           (states) => (text.bodyMedium ?? const TextStyle()).copyWith(
             color: states.contains(WidgetState.error)
                 ? scheme.error
                 : states.contains(WidgetState.focused)
-                    ? scheme.primary
-                    : scheme.onSurfaceVariant,
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
           ),
         ),
         hintStyle: text.bodyMedium?.copyWith(
-          color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+          color: kIsWeb
+              ? scheme.onSurfaceVariant
+              : scheme.onSurfaceVariant.withValues(alpha: 0.7),
         ),
         helperStyle: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         border: _inputBorder(scheme.outline),
         enabledBorder: _inputBorder(scheme.outline),
-        focusedBorder: _inputBorder(scheme.primary, width: 1.5),
+        focusedBorder: _inputBorder(scheme.primary, width: kIsWeb ? 2 : 1.5),
         errorBorder: _inputBorder(scheme.error),
-        focusedErrorBorder: _inputBorder(scheme.error, width: 1.5),
+        focusedErrorBorder: _inputBorder(scheme.error, width: kIsWeb ? 2 : 1.5),
         disabledBorder: _inputBorder(scheme.outlineVariant),
       ),
 
@@ -336,9 +356,9 @@ abstract final class AppTheme {
       ),
       menuTheme: MenuThemeData(style: _menuStyle(scheme)),
       popupMenuTheme: PopupMenuThemeData(
-        color: scheme.surface,
+        color: kIsWeb ? scheme.surfaceContainerHigh : scheme.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 6,
+        elevation: kIsWeb ? 3 : 6,
         shadowColor: scheme.shadow.withValues(alpha: 0.25),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(kRadiusMd),
@@ -354,8 +374,9 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         iconColor: scheme.onSurfaceVariant,
         titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-        subtitleTextStyle:
-            text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        subtitleTextStyle: text.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
         leadingAndTrailingTextStyle: text.titleSmall,
       ),
       expansionTileTheme: const ExpansionTileThemeData(
@@ -376,8 +397,9 @@ abstract final class AppTheme {
           borderRadius: BorderRadius.circular(kRadiusXl),
         ),
         titleTextStyle: text.titleLarge,
-        contentTextStyle:
-            text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        contentTextStyle: text.bodyMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surface,
@@ -394,8 +416,9 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: scheme.inverseSurface,
-        contentTextStyle:
-            text.bodyMedium?.copyWith(color: scheme.onInverseSurface),
+        contentTextStyle: text.bodyMedium?.copyWith(
+          color: scheme.onInverseSurface,
+        ),
         actionTextColor: scheme.inversePrimary,
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -437,18 +460,17 @@ abstract final class AppTheme {
       );
 
   static MenuStyle _menuStyle(ColorScheme scheme) => MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(scheme.surface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(6),
-        shadowColor:
-            WidgetStatePropertyAll(scheme.shadow.withValues(alpha: 0.25)),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(kRadiusMd),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-        ),
-      );
+    backgroundColor: WidgetStatePropertyAll(scheme.surface),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(6),
+    shadowColor: WidgetStatePropertyAll(scheme.shadow.withValues(alpha: 0.25)),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kRadiusMd),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+    ),
+  );
 
   /// A compact, deliberate type scale in Inter. Tight tracking on large sizes,
   /// neutral on body. Amounts use tabular figures so columns of pesos line up
@@ -463,31 +485,83 @@ abstract final class AppTheme {
       double height = 1.3,
       double tracking = 0,
       bool figures = false,
-    }) =>
-        TextStyle(
-          fontFamily: 'Inter',
-          fontSize: size,
-          fontWeight: weight,
-          height: height,
-          letterSpacing: tracking,
-          color: ink,
-          fontFeatures: figures ? tabular : null,
-        );
+    }) => TextStyle(
+      fontFamily: 'Inter',
+      fontSize: size,
+      fontWeight: weight,
+      height: height,
+      letterSpacing: tracking,
+      color: ink,
+      fontFeatures: figures || kIsWeb ? tabular : null,
+    );
 
     return TextTheme(
-      displayLarge: s(48, FontWeight.w600, height: 1.1, tracking: -1.4, figures: true),
-      displayMedium: s(40, FontWeight.w600, height: 1.1, tracking: -1.1, figures: true),
-      displaySmall: s(34, FontWeight.w600, height: 1.15, tracking: -0.9, figures: true),
-      headlineLarge: s(30, FontWeight.w600, height: 1.2, tracking: -0.7, figures: true),
-      headlineMedium: s(26, FontWeight.w600, height: 1.2, tracking: -0.5, figures: true),
-      headlineSmall: s(22, FontWeight.w600, height: 1.25, tracking: -0.35, figures: true),
-      titleLarge: s(18, FontWeight.w600, height: 1.3, tracking: -0.2, figures: true),
-      titleMedium: s(16, FontWeight.w600, height: 1.35, tracking: -0.1, figures: true),
+      displayLarge: s(
+        48,
+        kIsWeb ? FontWeight.w700 : FontWeight.w600,
+        height: 1.1,
+        tracking: -1.4,
+        figures: true,
+      ),
+      displayMedium: s(
+        40,
+        FontWeight.w600,
+        height: 1.1,
+        tracking: -1.1,
+        figures: true,
+      ),
+      displaySmall: s(
+        kIsWeb ? 32 : 34,
+        FontWeight.w600,
+        height: kIsWeb ? 40 / 32 : 1.15,
+        tracking: -0.9,
+        figures: true,
+      ),
+      headlineLarge: s(
+        kIsWeb ? 28 : 30,
+        kIsWeb ? FontWeight.w700 : FontWeight.w600,
+        height: kIsWeb ? 36 / 28 : 1.2,
+        tracking: -0.7,
+        figures: true,
+      ),
+      headlineMedium: s(
+        26,
+        FontWeight.w600,
+        height: 1.2,
+        tracking: -0.5,
+        figures: true,
+      ),
+      headlineSmall: s(
+        22,
+        FontWeight.w600,
+        height: 1.25,
+        tracking: -0.35,
+        figures: true,
+      ),
+      titleLarge: s(
+        18,
+        FontWeight.w600,
+        height: 1.3,
+        tracking: -0.2,
+        figures: true,
+      ),
+      titleMedium: s(
+        16,
+        FontWeight.w600,
+        height: 1.35,
+        tracking: -0.1,
+        figures: true,
+      ),
       titleSmall: s(14, FontWeight.w600, height: 1.35, figures: true),
       bodyLarge: s(16, FontWeight.w400, height: 1.45, tracking: -0.1),
       bodyMedium: s(14.5, FontWeight.w400, height: 1.45, tracking: -0.05),
       bodySmall: s(13, FontWeight.w400, height: 1.4),
-      labelLarge: s(14.5, FontWeight.w600, height: 1.2, tracking: -0.05),
+      labelLarge: s(
+        kIsWeb ? 16 : 14.5,
+        FontWeight.w600,
+        height: kIsWeb ? 1.25 : 1.2,
+        tracking: -0.05,
+      ),
       labelMedium: s(12.5, FontWeight.w500, height: 1.25),
       labelSmall: s(11.5, FontWeight.w500, height: 1.25, tracking: 0.1),
     );

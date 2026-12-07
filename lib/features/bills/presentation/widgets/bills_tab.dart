@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,11 +52,12 @@ class _BillsTabState extends ConsumerState<BillsTab> {
           return EmptyState(
             icon: Icons.receipt_long_outlined,
             title: 'No bills yet',
-            message: 'Add the first one and Hati will do the maths.',
-            actionLabel: 'Add bill',
+            message: kIsWeb
+                ? 'Add your first shared bill to get started.'
+                : 'Add the first one and Hati will do the maths.',
+            actionLabel: kIsWeb ? null : 'Add bill',
             actionIcon: Icons.add,
-            onAction: () =>
-                context.push('/groups/${widget.groupId}/bills/new'),
+            onAction: () => context.push('/groups/${widget.groupId}/bills/new'),
           );
         }
 
@@ -88,8 +90,7 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                               _BillFilter.all => 'All',
                             }),
                             selected: _filter == filter,
-                            onSelected: (_) =>
-                                setState(() => _filter = filter),
+                            onSelected: (_) => setState(() => _filter = filter),
                           ),
                       ],
                     ),
@@ -106,13 +107,11 @@ class _BillsTabState extends ConsumerState<BillsTab> {
                             _BillFilter.all => 'No bills.',
                           },
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
+                          style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                         ),
                       )
@@ -159,17 +158,45 @@ class _BillRow extends StatelessWidget {
     final (statusText, statusColour) = switch (true) {
       _ when bill.isVoid => ('Voided', theme.colorScheme.onSurfaceVariant),
       _ when iPaid && bill.outstanding.isPositive => (
-          '${bill.outstanding.format()} owed to you',
-          money.owed,
-        ),
+        '${bill.outstanding.format()} owed to you',
+        money.owed,
+      ),
       _ when iPaid => ('Fully settled', money.owed),
-      _ when share == null => ('Not your bill', theme.colorScheme.onSurfaceVariant),
+      _ when share == null => (
+        'Not your bill',
+        theme.colorScheme.onSurfaceVariant,
+      ),
       _ when share.isSettled => ('Settled', money.owed),
-      _ when share.isAwaitingConfirmation => ('Awaiting confirmation', money.pending),
+      _ when share.isAwaitingConfirmation => (
+        'Awaiting confirmation',
+        money.pending,
+      ),
       _ => ('You owe ${share.amount.format()}', money.owe),
     };
 
     final date = DateFormat.MMMd('en_PH').format(bill.billDate);
+
+    if (kIsWeb) {
+      final icon = switch (bill.category) {
+        'lodging' => Icons.bed_outlined,
+        'food' => Icons.restaurant_outlined,
+        'transport' => Icons.directions_car_outlined,
+        'utilities' => Icons.bolt_outlined,
+        _ => Icons.receipt_long_outlined,
+      };
+      return FinancialRow(
+        icon: icon,
+        title: bill.title,
+        detail: '$payerName paid · $date',
+        status: StatusLabel(statusText, color: statusColour),
+        amount: AmountText(
+          bill.totalAmount,
+          style: theme.textTheme.titleSmall,
+          semanticsPrefix: 'Bill total',
+        ),
+        onTap: () => context.push('/bills/${bill.id}'),
+      );
+    }
 
     return InkWell(
       onTap: () => context.push('/bills/${bill.id}'),
@@ -186,8 +213,9 @@ class _BillRow extends StatelessWidget {
                     bill.title,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w500,
-                      decoration:
-                          bill.isVoid ? TextDecoration.lineThrough : null,
+                      decoration: bill.isVoid
+                          ? TextDecoration.lineThrough
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 2),

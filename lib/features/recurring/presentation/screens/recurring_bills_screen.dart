@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/amount_field.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../groups/domain/group_models.dart';
 import '../../../groups/presentation/groups_controller.dart';
 import '../../domain/recurring_bill.dart';
@@ -28,12 +30,24 @@ class RecurringBillsScreen extends ConsumerWidget {
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Repeating bills')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(Routes.addRecurring(groupId)),
-        icon: const Icon(Icons.add),
-        label: const Text('New repeating bill'),
+      appBar: AppBar(
+        title: const Text('Repeating bills'),
+        actions: [
+          if (kIsWeb)
+            IconButton(
+              tooltip: 'New repeating bill',
+              onPressed: () => context.push(Routes.addRecurring(groupId)),
+              icon: const Icon(Icons.add),
+            ),
+        ],
       ),
+      floatingActionButton: kIsWeb
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => context.push(Routes.addRecurring(groupId)),
+              icon: const Icon(Icons.add),
+              label: const Text('New repeating bill'),
+            ),
       body: templates.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => ErrorRetry(
@@ -48,7 +62,7 @@ class RecurringBillsScreen extends ConsumerWidget {
               message:
                   'Set up rent, wifi or a subscription once and Hati will add '
                   'it for you each time.',
-              actionLabel: 'New repeating bill',
+              actionLabel: kIsWeb ? null : 'New repeating bill',
               actionIcon: Icons.add,
               onAction: () => context.push(Routes.addRecurring(groupId)),
             );
@@ -58,9 +72,14 @@ class RecurringBillsScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
               for (final template in list)
-                _TemplateCard(
-                  template: template,
-                  payerName: names[template.paidBy] ?? 'Someone',
+                FormColumn(
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: _TemplateCard(
+                      template: template,
+                      payerName: names[template.paidBy] ?? 'Someone',
+                    ),
+                  ),
                 ),
             ],
           );
@@ -80,6 +99,23 @@ class _TemplateCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
+    final actions = <Widget>[
+      TextButton(
+        onPressed: () => _togglePause(context, ref),
+        child: Text(template.paused ? 'Resume' : 'Pause'),
+      ),
+      IconButton(
+        tooltip: 'Edit ${template.title}',
+        onPressed: () =>
+            context.push(Routes.editRecurring(template.groupId, template.id)),
+        icon: const Icon(Icons.edit_outlined),
+      ),
+      IconButton(
+        tooltip: 'Delete ${template.title}',
+        onPressed: () => _confirmDelete(context, ref),
+        icon: const Icon(Icons.delete_outline),
+      ),
+    ];
     return Card.filled(
       margin: const EdgeInsets.only(bottom: kSpace * 1.5),
       child: Padding(
@@ -87,20 +123,32 @@ class _TemplateCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    template.title,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                AmountText(
+            if (kIsWeb) ...[
+              Text(template.title, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: AmountText(
                   template.totalAmount,
                   style: theme.textTheme.titleMedium,
                 ),
-              ],
-            ),
+              ),
+            ] else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      template.title,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  AmountText(
+                    template.totalAmount,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
             const SizedBox(height: kSpace / 2),
             Text(
               '${template.scheduleLabel} · $payerName pays',
@@ -130,24 +178,15 @@ class _TemplateCard extends ConsumerWidget {
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
-                TextButton(
-                  onPressed: () => _togglePause(context, ref),
-                  child: Text(template.paused ? 'Resume' : 'Pause'),
-                ),
-                IconButton(
-                  tooltip: 'Edit ${template.title}',
-                  onPressed: () => context.push(
-                    Routes.editRecurring(template.groupId, template.id),
-                  ),
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Delete ${template.title}',
-                  onPressed: () => _confirmDelete(context, ref),
-                  icon: const Icon(Icons.delete_outline),
-                ),
+                if (!kIsWeb) ...actions,
               ],
             ),
+            if (kIsWeb)
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions,
+              ),
           ],
         ),
       ),

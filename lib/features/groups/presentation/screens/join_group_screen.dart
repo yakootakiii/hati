@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../domain/group_models.dart';
 import '../groups_controller.dart';
 import '../join_controller.dart';
@@ -21,30 +22,34 @@ class JoinGroupScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: kPagePadding,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: preview.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => _Unusable(
-                  message: 'Could not check that link. Try again.',
-                  onDismiss: () => ref.invalidate(invitePreviewProvider(token)),
-                  dismissLabel: 'Retry',
+        child: FormColumn(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: kPagePadding,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: preview.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => _Unusable(
+                    message: 'Could not check that link. Try again.',
+                    onDismiss: () =>
+                        ref.invalidate(invitePreviewProvider(token)),
+                    dismissLabel: 'Retry',
+                  ),
+                  data: (result) => switch (result) {
+                    ValidInvitePreview(:final groupName) => _Invitation(
+                      token: token,
+                      preview: result,
+                      groupName: groupName,
+                    ),
+                    InvalidInvitePreview(:final reason) => _Unusable(
+                      message: _reasonCopy(reason),
+                      onDismiss: () => context.go(Routes.groups),
+                      dismissLabel: 'Back to groups',
+                    ),
+                  },
                 ),
-                data: (result) => switch (result) {
-                  ValidInvitePreview(:final groupName) => _Invitation(
-                    token: token,
-                    preview: result,
-                    groupName: groupName,
-                  ),
-                  InvalidInvitePreview(:final reason) => _Unusable(
-                    message: _reasonCopy(reason),
-                    onDismiss: () => context.go(Routes.groups),
-                    dismissLabel: 'Back to groups',
-                  ),
-                },
               ),
             ),
           ),

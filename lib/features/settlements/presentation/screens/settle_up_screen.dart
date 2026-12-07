@@ -12,6 +12,7 @@ import '../../../../core/images/image_models.dart';
 import '../../../../core/images/image_service.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/widgets/amount_field.dart';
+import '../../../../core/widgets/empty_state.dart';
 import '../../../../core/widgets/image_widgets.dart';
 import '../../../../core/widgets/surfaces.dart';
 import '../../../bills/domain/bill_models.dart';
@@ -117,191 +118,271 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
     final shown = _shownMethod(list);
     final error = _error;
 
+    final amount = AmountText(
+      total,
+      style: theme.textTheme.displaySmall,
+      color: context.money.owe,
+    );
+    final review = <Widget>[
+      Text('You owe ${widget.payerName}', style: theme.textTheme.bodyMedium),
+      const SizedBox(height: kSpace / 2),
+      if (kIsWeb)
+        FittedBox(
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.scaleDown,
+          child: amount,
+        )
+      else
+        amount,
+      const SizedBox(height: kSpace / 2),
+      Text(
+        widget.items.length == 1
+            ? titles
+            : '${widget.items.length} bills · $titles',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ];
+    final evidence = <Widget>[
+      const _StepHeading(number: 2, title: 'Attach your receipt'),
+      const SizedBox(height: kSpace),
+      Text(
+        'Add a screenshot of the receipt from your wallet so '
+        '${widget.payerName} can check it against their account.',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(height: kSpace * 1.5),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _proof == null
+            ? OutlinedButton.icon(
+                onPressed: _attachProof,
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+                label: const Text('Attach screenshot'),
+              )
+            : Semantics(
+                label: 'Payment screenshot attached',
+                child: PendingImageThumb(
+                  bytes: _proof!.bytes,
+                  onRemove: () => setState(() => _proof = null),
+                  size: 160,
+                ),
+              ),
+      ),
+      if (kIsWeb && _proof != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: _attachProof,
+            child: const Text('Replace screenshot'),
+          ),
+        ),
+    ];
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settle up')),
       body: SafeArea(
-        child: ListView(
-          padding: kPagePadding,
-          children: [
-            Text(
-              'You owe ${widget.payerName}',
-              style: theme.textTheme.bodyMedium,
-            ),
-            const SizedBox(height: kSpace / 2),
-            AmountText(
-              total,
-              style: theme.textTheme.displaySmall,
-              color: context.money.owe,
-            ),
-            const SizedBox(height: kSpace / 2),
-            Text(
-              widget.items.length == 1
-                  ? titles
-                  : '${widget.items.length} bills · $titles',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-
-            const SizedBox(height: kSpace * 3),
-            // Wallet and bank payments need a screenshot; cash cannot have
-            // one, so it gets its own path (D-70).
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.qr_code_2, size: 18),
-                  label: Text('Wallet or bank'),
-                ),
-                ButtonSegment(
-                  value: true,
-                  icon: Icon(Icons.payments_outlined, size: 18),
-                  label: Text('Cash'),
+        child: FormColumn(
+          child: ListView(
+            key: const ValueKey('settlement-scroll'),
+            padding: kPagePadding,
+            children: [
+              if (kIsWeb)
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: review,
+                  ),
+                )
+              else
+                ...review,
+              const SizedBox(height: kSpace * 3),
+              if (kIsWeb) ...[
+                const SectionHeader(
+                  'Payment method',
+                  padding: EdgeInsets.only(bottom: 12),
                 ),
               ],
-              selected: {_cash},
-              showSelectedIcon: false,
-              onSelectionChanged: (choice) => setState(() {
-                _cash = choice.single;
-                _error = null;
-              }),
-            ),
-
-            if (_cash) ...[
-              const SizedBox(height: kSpace * 3),
-              InfoNote(
-                icon: Icons.handshake_outlined,
-                message:
-                    'Hand the cash to ${widget.payerName}, then tap '
-                    '"I paid in cash". They confirm once they have it — '
-                    'until then it shows as awaiting confirmation.',
-              ),
-            ] else ...[
-              const SizedBox(height: kSpace * 3),
-              _StepHeading(number: 1, title: 'Pay ${widget.payerName}'),
-              const SizedBox(height: kSpace * 1.5),
-              methods.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (_, _) => _NoMethods(payerName: widget.payerName),
-                data: (list) => list.isEmpty
-                    ? _NoMethods(payerName: widget.payerName)
-                    : _HowToPay(
-                        methods: list,
-                        shown: shown!,
-                        pinned: _pinned(list) != null,
-                        payerName: widget.payerName,
-                        onSelect: (id) =>
-                            setState(() => _selectedMethodId = id),
-                      ),
+              // Wallet and bank payments need a screenshot; cash cannot have
+              // one, so it gets its own path (D-70).
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.qr_code_2, size: 18),
+                    label: Text('Wallet or bank'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.payments_outlined, size: 18),
+                    label: Text('Cash'),
+                  ),
+                ],
+                selected: {_cash},
+                showSelectedIcon: false,
+                onSelectionChanged: (choice) => setState(() {
+                  _cash = choice.single;
+                  _error = null;
+                }),
               ),
 
-              const SizedBox(height: kSpace * 4),
-              const _StepHeading(number: 2, title: 'Attach your receipt'),
-              const SizedBox(height: kSpace),
-              Text(
-                'Add a screenshot of the receipt from your wallet so '
-                '${widget.payerName} can check it against their account.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (_cash) ...[
+                const SizedBox(height: kSpace * 3),
+                InfoNote(
+                  icon: Icons.handshake_outlined,
+                  message:
+                      'Hand the cash to ${widget.payerName}, then tap '
+                      '"I paid in cash". They confirm once they have it — '
+                      'until then it shows as awaiting confirmation.',
                 ),
-              ),
-              const SizedBox(height: kSpace * 1.5),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _proof == null
-                    ? OutlinedButton.icon(
-                        onPressed: _attachProof,
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: const Text('Attach screenshot'),
-                      )
-                    : Semantics(
-                        label: 'Payment screenshot attached',
-                        child: PendingImageThumb(
-                          bytes: _proof!.bytes,
-                          onRemove: () => setState(() => _proof = null),
-                          size: 160,
+              ] else ...[
+                const SizedBox(height: kSpace * 3),
+                _StepHeading(number: 1, title: 'Pay ${widget.payerName}'),
+                const SizedBox(height: kSpace * 1.5),
+                methods.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (_, _) => kIsWeb
+                      ? ErrorRetry(
+                          message: "Couldn't load payment details.",
+                          onRetry: () => ref.invalidate(
+                            paymentMethodsForProvider(payerId),
+                          ),
+                        )
+                      : _NoMethods(payerName: widget.payerName),
+                  data: (list) => list.isEmpty
+                      ? _NoMethods(payerName: widget.payerName)
+                      : _HowToPay(
+                          methods: list,
+                          shown: shown!,
+                          pinned: _pinned(list) != null,
+                          payerName: widget.payerName,
+                          onSelect: (id) =>
+                              setState(() => _selectedMethodId = id),
                         ),
-                      ),
-              ),
+                ),
 
-              if (shown == null && methods.hasValue) ...[
-                const SizedBox(height: kSpace * 2),
-                Text('How did you pay?', style: theme.textTheme.titleSmall),
-                const SizedBox(height: kSpace),
-                Wrap(
-                  spacing: kSpace,
-                  runSpacing: kSpace / 2,
-                  children: [
-                    for (final type in PaymentMethodType.values)
-                      ChoiceChip(
-                        // Cash has its own option above (D-70).
-                        label: Text(type.label),
-                        selected: _manualMethod == type,
-                        onSelected: (_) => setState(() => _manualMethod = type),
+                const SizedBox(height: kSpace * 4),
+                if (kIsWeb)
+                  Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: evidence,
+                    ),
+                  )
+                else
+                  ...evidence,
+
+                if (shown == null && methods.hasValue) ...[
+                  const SizedBox(height: kSpace * 2),
+                  if (kIsWeb)
+                    DropdownButtonFormField<PaymentMethodType>(
+                      initialValue: _manualMethod,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Payment provider (optional)',
                       ),
+                      items: [
+                        for (final type in PaymentMethodType.values)
+                          DropdownMenuItem(
+                            value: type,
+                            child: Text(type.label),
+                          ),
+                      ],
+                      onChanged: (type) => setState(() => _manualMethod = type),
+                    )
+                  else ...[
+                    Text('How did you pay?', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: kSpace),
+                    Wrap(
+                      spacing: kSpace,
+                      runSpacing: kSpace / 2,
+                      children: [
+                        for (final type in PaymentMethodType.values)
+                          ChoiceChip(
+                            // Cash has its own option above (D-70).
+                            label: Text(type.label),
+                            selected: _manualMethod == type,
+                            onSelected: (_) =>
+                                setState(() => _manualMethod = type),
+                          ),
+                      ],
+                    ),
                   ],
+                ],
+              ],
+
+              if (!_cash) ...[
+                const SizedBox(height: kSpace * 2),
+                TextField(
+                  controller: _referenceController,
+                  decoration: const InputDecoration(
+                    labelText: 'Reference number',
+                    helperText: 'Optional, but it helps them find your payment',
+                    helperMaxLines: 3,
+                  ),
                 ),
               ],
-            ],
 
-            if (!_cash) ...[
-              const SizedBox(height: kSpace * 2),
-              TextField(
-                controller: _referenceController,
-                decoration: const InputDecoration(
-                  labelText: 'Reference number',
-                  helperText: 'Optional, but it helps them find your payment',
+              if (error != null) ...[
+                const SizedBox(height: kSpace * 2),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ),
-              ),
-            ],
+              ],
 
-            if (error != null) ...[
+              const SizedBox(height: kSpace * 3),
+              FilledButton(
+                // Disabled until there is proof (and while sending) — except
+                // for cash, which has none.
+                onPressed: (!_cash && _proof == null) || isSubmitting
+                    ? null
+                    : () => _submit(shown),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: isSubmitting
+                    ? Semantics(
+                        label: 'Recording payment',
+                        child: const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : Text(_cash ? 'I paid in cash' : "I've paid"),
+              ),
+              if (!_cash && _proof == null) ...[
+                const SizedBox(height: kSpace),
+                Text(
+                  "Attach a screenshot of your receipt to continue.",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+
               const SizedBox(height: kSpace * 2),
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            ],
-
-            const SizedBox(height: kSpace * 3),
-            FilledButton(
-              // Disabled until there is proof (and while sending) — except
-              // for cash, which has none.
-              onPressed: (!_cash && _proof == null) || isSubmitting
-                  ? null
-                  : () => _submit(shown),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: isSubmitting
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(_cash ? 'I paid in cash' : "I've paid"),
-            ),
-            if (!_cash && _proof == null) ...[
-              const SizedBox(height: kSpace),
               Text(
-                "Attach a screenshot of your receipt to continue.",
+                'Hati never moves money. Pay outside the app, then mark it '
+                'here for ${widget.payerName} to confirm.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: kSpace * 2),
             ],
-
-            const SizedBox(height: kSpace * 2),
-            Text(
-              'Hati never moves money. Pay outside the app, then mark it '
-              'here for ${widget.payerName} to confirm.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: kSpace * 2),
-          ],
+          ),
         ),
       ),
     );
@@ -390,7 +471,9 @@ class _SettleUpScreenState extends ConsumerState<SettleUpScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          widget.items.length == 1
+          kIsWeb
+              ? 'Payment recorded. Awaiting confirmation.'
+              : widget.items.length == 1
               ? 'Marked as paid — ${widget.payerName} will confirm.'
               : 'Marked ${widget.items.length} bills as paid — '
                     '${widget.payerName} will confirm.',
@@ -474,21 +557,41 @@ class _HowToPay extends StatelessWidget {
         ),
         if (!pinned && methods.length > 1) ...[
           const SizedBox(height: kSpace),
-          Wrap(
-            spacing: kSpace,
-            runSpacing: kSpace / 2,
-            children: [
-              for (final method in methods)
-                ChoiceChip(
-                  avatar: method.hasQr
-                      ? const Icon(Icons.qr_code_2, size: 18)
-                      : null,
-                  label: Text(method.displayLabel),
-                  selected: method.id == shown.id,
-                  onSelected: (_) => onSelect(method.id),
-                ),
-            ],
-          ),
+          if (kIsWeb)
+            DropdownButtonFormField<String>(
+              key: ValueKey(shown.id),
+              initialValue: shown.id,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Recipient payment details',
+              ),
+              items: [
+                for (final method in methods)
+                  DropdownMenuItem(
+                    value: method.id,
+                    child: Text(method.displayLabel),
+                  ),
+              ],
+              onChanged: (id) {
+                if (id != null) onSelect(id);
+              },
+            )
+          else
+            Wrap(
+              spacing: kSpace,
+              runSpacing: kSpace / 2,
+              children: [
+                for (final method in methods)
+                  ChoiceChip(
+                    avatar: method.hasQr
+                        ? const Icon(Icons.qr_code_2, size: 18)
+                        : null,
+                    label: Text(method.displayLabel),
+                    selected: method.id == shown.id,
+                    onSelected: (_) => onSelect(method.id),
+                  ),
+              ],
+            ),
         ],
         const SizedBox(height: kSpace * 1.5),
         _MethodCard(method: shown),

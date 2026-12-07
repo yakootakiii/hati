@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,8 @@ import 'package:intl/intl.dart';
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/feed_day.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../groups/presentation/widgets/direct_invite_widgets.dart';
 import '../../domain/notification_models.dart';
 import '../notifications_controller.dart';
@@ -66,9 +69,35 @@ class NotificationsScreen extends ConsumerWidget {
             },
             child: ListView.separated(
               itemCount: list.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, index) =>
-                  _NotificationRow(notification: list[index]),
+              padding: kIsWeb ? const EdgeInsets.fromLTRB(16, 8, 16, 32) : null,
+              separatorBuilder: (_, _) =>
+                  kIsWeb ? const SizedBox(height: 4) : const Divider(height: 1),
+              itemBuilder: (_, index) {
+                final notification = list[index];
+                final row = _NotificationRow(notification: notification);
+                if (!kIsWeb) return row;
+                final scheme = Theme.of(context).colorScheme;
+                return ContentWidth(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (FeedDay.startsGroup(
+                        notification.createdAt,
+                        index == 0 ? null : list[index - 1].createdAt,
+                      ))
+                        FeedDay(date: notification.createdAt),
+                      Material(
+                        color: notification.isUnread
+                            ? scheme.primaryContainer
+                            : scheme.surface,
+                        borderRadius: BorderRadius.circular(kRadiusMd),
+                        clipBehavior: Clip.antiAlias,
+                        child: row,
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           );
         },

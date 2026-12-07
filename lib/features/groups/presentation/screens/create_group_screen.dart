@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../groups_controller.dart';
 import '../widgets/invite_sheet.dart';
 
@@ -55,59 +56,61 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('New group')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: kPagePadding,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (message != null) ...[
+        child: FormColumn(
+          child: SingleChildScrollView(
+            padding: kPagePadding,
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (message != null) ...[
+                    Text(
+                      message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    const SizedBox(height: kSpace * 2),
+                  ],
+                  TextFormField(
+                    controller: _name,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    maxLength: 80,
+                    decoration: const InputDecoration(
+                      labelText: 'Group name',
+                      hintText: 'Tagaytay Staycation',
+                    ),
+                    validator: (value) => (value ?? '').trim().isEmpty
+                        ? 'Give the group a name'
+                        : null,
+                    onFieldSubmitted: (_) => _submit(),
+                  ),
+                  const SizedBox(height: kSpace * 3),
+                  FilledButton(
+                    onPressed: state.isLoading ? null : _submit,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: state.isLoading
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Create group'),
+                  ),
+                  const SizedBox(height: kSpace),
                   Text(
-                    message,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    'A photo can be added later, in group settings.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: kSpace * 2),
                 ],
-                TextFormField(
-                  controller: _name,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.done,
-                  maxLength: 80,
-                  decoration: const InputDecoration(
-                    labelText: 'Group name',
-                    hintText: 'Tagaytay Staycation',
-                  ),
-                  validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Give the group a name'
-                      : null,
-                  onFieldSubmitted: (_) => _submit(),
-                ),
-                const SizedBox(height: kSpace * 3),
-                FilledButton(
-                  onPressed: state.isLoading ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  child: state.isLoading
-                      ? const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Create group'),
-                ),
-                const SizedBox(height: kSpace),
-                Text(
-                  'A photo can be added later, in group settings.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

@@ -9,6 +9,7 @@ import '../../../../core/money/money.dart';
 import '../../../../core/split/split.dart';
 import '../../../../core/widgets/amount_field.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../../bills/presentation/bills_controller.dart';
 import '../../../groups/domain/group_models.dart';
@@ -40,9 +41,8 @@ class RecurringFormScreen extends ConsumerWidget {
     if (userId == null) return const SizedBox.shrink();
 
     return members.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => Scaffold(
         appBar: AppBar(),
         body: ErrorRetry(
@@ -54,8 +54,8 @@ class RecurringFormScreen extends ConsumerWidget {
         final existing = templateId == null
             ? null
             : templates.asData?.value
-                .where((t) => t.id == templateId)
-                .firstOrNull;
+                  .where((t) => t.id == templateId)
+                  .firstOrNull;
 
         if (templateId != null && existing == null) {
           return Scaffold(
@@ -99,12 +99,14 @@ class _Form extends ConsumerStatefulWidget {
 }
 
 class _FormState extends ConsumerState<_Form> {
-  late final TextEditingController _title =
-      TextEditingController(text: widget.existing?.title ?? '');
+  late final TextEditingController _title = TextEditingController(
+    text: widget.existing?.title ?? '',
+  );
   late Money _total = widget.existing?.totalAmount ?? Money.zero;
   late String _paidBy = widget.existing?.paidBy ?? widget.currentUserId;
   late SplitMode _mode = widget.existing?.mode ?? SplitMode.equal;
-  late final Set<String> _selected = widget.existing?.participantIds.toSet() ??
+  late final Set<String> _selected =
+      widget.existing?.participantIds.toSet() ??
       widget.members.map((m) => m.userId).toSet();
   late RecurrenceFrequency _frequency =
       widget.existing?.cadence ?? RecurrenceFrequency.monthly;
@@ -125,10 +127,12 @@ class _FormState extends ConsumerState<_Form> {
   RecurringDraft? _draft() {
     final participants = _ordered
         .where((m) => _selected.contains(m.userId))
-        .map((m) => SplitParticipant(
-              userId: m.userId,
-              input: _mode == SplitMode.equal ? null : _inputs[m.userId] ?? 0,
-            ))
+        .map(
+          (m) => SplitParticipant(
+            userId: m.userId,
+            input: _mode == SplitMode.equal ? null : _inputs[m.userId] ?? 0,
+          ),
+        )
         .toList(growable: false);
 
     if (participants.isEmpty) return null;
@@ -145,8 +149,9 @@ class _FormState extends ConsumerState<_Form> {
       nextRunOn: _nextRun,
       // Monthly keeps to a day of the month; the generator clamps it to the
       // end of a short one (spec §12.7).
-      anchorDay:
-          _frequency == RecurrenceFrequency.monthly ? _nextRun.day : null,
+      anchorDay: _frequency == RecurrenceFrequency.monthly
+          ? _nextRun.day
+          : null,
       endsOn: _endsOn,
     );
   }
@@ -157,7 +162,10 @@ class _FormState extends ConsumerState<_Form> {
       return (result: null, failure: SplitFailure.noParticipants);
     }
     try {
-      return (result: SplitEngine.compute(draft.toSplitRequest()), failure: null);
+      return (
+        result: SplitEngine.compute(draft.toSplitRequest()),
+        failure: null,
+      );
     } on SplitException catch (error) {
       return (result: null, failure: error.failure);
     }
@@ -168,14 +176,17 @@ class _FormState extends ConsumerState<_Form> {
     final theme = Theme.of(context);
     final state = ref.watch(recurringActionsProvider);
     final preview = _preview;
-    final canSave = _title.text.trim().isNotEmpty &&
+    final canSave =
+        _title.text.trim().isNotEmpty &&
         preview.result != null &&
         !state.isLoading;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.existing == null ? 'New repeating bill' : 'Edit repeating bill',
+          widget.existing == null
+              ? 'New repeating bill'
+              : 'Edit repeating bill',
         ),
       ),
       bottomNavigationBar: SafeArea(
@@ -195,216 +206,221 @@ class _FormState extends ConsumerState<_Form> {
           ),
         ),
       ),
-      body: ListView(
-        padding: kPagePadding,
-        children: [
-          if (_error != null) ...[
-            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+      body: FormColumn(
+        child: ListView(
+          padding: kPagePadding,
+          children: [
+            if (_error != null) ...[
+              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              const SizedBox(height: kSpace * 2),
+            ],
+
+            TextField(
+              controller: _title,
+              textCapitalization: TextCapitalization.sentences,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: 'What is it for?',
+                hintText: 'Rent',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            AmountField(
+              label: 'Amount each time',
+              initial: _total,
+              onChanged: (value) => setState(() => _total = value),
+            ),
             const SizedBox(height: kSpace * 2),
-          ],
 
-          TextField(
-            controller: _title,
-            textCapitalization: TextCapitalization.sentences,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              labelText: 'What is it for?',
-              hintText: 'Rent',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          AmountField(
-            label: 'Amount each time',
-            initial: _total,
-            onChanged: (value) => setState(() => _total = value),
-          ),
-          const SizedBox(height: kSpace * 2),
-
-          DropdownButtonFormField<String>(
-            initialValue: _paidBy,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Paid by'),
-            items: [
-              for (final member in _ordered)
-                DropdownMenuItem(
-                  value: member.userId,
-                  child: Text(
-                    member.userId == widget.currentUserId
-                        ? 'Me'
-                        : member.displayName,
+            DropdownButtonFormField<String>(
+              initialValue: _paidBy,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Paid by'),
+              items: [
+                for (final member in _ordered)
+                  DropdownMenuItem(
+                    value: member.userId,
+                    child: Text(
+                      member.userId == widget.currentUserId
+                          ? 'Me'
+                          : member.displayName,
+                    ),
                   ),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _paidBy = value);
-            },
-          ),
-
-          const Divider(height: kSpace * 5),
-          Text('How often', style: theme.textTheme.titleMedium),
-          const SizedBox(height: kSpace * 1.5),
-
-          SegmentedButton<RecurrenceFrequency>(
-            segments: const [
-              ButtonSegment(
-                value: RecurrenceFrequency.weekly,
-                label: Text('Weekly'),
-              ),
-              ButtonSegment(
-                value: RecurrenceFrequency.monthly,
-                label: Text('Monthly'),
-              ),
-              ButtonSegment(
-                value: RecurrenceFrequency.yearly,
-                label: Text('Yearly'),
-              ),
-            ],
-            selected: {_frequency},
-            showSelectedIcon: false,
-            onSelectionChanged: (selection) =>
-                setState(() => _frequency = selection.first),
-          ),
-          const SizedBox(height: kSpace * 2),
-
-          // Stacked rather than side by side: at phone width the two fields
-          // together overflow, and at 200% text they have no chance.
-          DropdownButtonFormField<int>(
-            initialValue: _interval,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Every'),
-            items: [
-              for (var i = 1; i <= 12; i++)
-                DropdownMenuItem(
-                  value: i,
-                  child: Text(
-                    i == 1
-                        ? '1 ${_unit(_frequency)}'
-                        : '$i ${_unit(_frequency)}s',
-                  ),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _interval = value);
-            },
-          ),
-          const SizedBox(height: kSpace * 2),
-          _DateField(
-            label: 'Starting',
-            date: _nextRun,
-            onChanged: (value) => setState(() => _nextRun = value),
-          ),
-
-          if (_frequency == RecurrenceFrequency.monthly) ...[
-            const SizedBox(height: kSpace),
-            Text(
-              'Runs on the ${_nextRun.day}${_ordinal(_nextRun.day)} each month. '
-              'In a shorter month it moves to the last day.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-
-          const SizedBox(height: kSpace * 2),
-          _DateField(
-            label: 'Ends on',
-            date: _endsOn,
-            optional: true,
-            onChanged: (value) => setState(() => _endsOn = value),
-            onCleared: () => setState(() => _endsOn = null),
-          ),
-
-          const Divider(height: kSpace * 5),
-          Text('Split', style: theme.textTheme.titleMedium),
-          const SizedBox(height: kSpace * 1.5),
-
-          // No Items segment: a template cannot be itemized (spec §5.1).
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<SplitMode>(
-              segments: const [
-                ButtonSegment(value: SplitMode.equal, label: Text('Equal')),
-                ButtonSegment(value: SplitMode.exact, label: Text('Exact')),
-                ButtonSegment(value: SplitMode.percent, label: Text('%')),
-                ButtonSegment(value: SplitMode.shares, label: Text('Shares')),
               ],
-              selected: {_mode},
-              showSelectedIcon: false,
-              onSelectionChanged: (selection) => setState(() {
-                _mode = selection.first;
-                _inputs.clear();
-              }),
-            ),
-          ),
-
-          for (final member in _ordered)
-            CheckboxListTile(
-              value: _selected.contains(member.userId),
-              onChanged: (_) => setState(() {
-                if (!_selected.remove(member.userId)) {
-                  _selected.add(member.userId);
-                }
-                _inputs.remove(member.userId);
-              }),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              title: Text(member.displayName),
-              subtitle: preview.result == null
-                  ? null
-                  : Text(preview.result!.amountFor(member.userId).format()),
-              secondary: _selected.contains(member.userId) &&
-                      _mode != SplitMode.equal
-                  ? SizedBox(
-                      width: 100,
-                      child: TextField(
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
-                        textAlign: TextAlign.end,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          prefixText: _mode == SplitMode.exact ? '₱' : null,
-                          suffixText: switch (_mode) {
-                            SplitMode.percent => '%',
-                            SplitMode.shares => '×',
-                            _ => null,
-                          },
-                        ),
-                        onChanged: (text) => setState(() {
-                          final parsed = Money.tryParse(text)?.centavos;
-                          if (parsed == null) {
-                            _inputs.remove(member.userId);
-                          } else {
-                            _inputs[member.userId] =
-                                _mode == SplitMode.shares ? parsed * 10 : parsed;
-                          }
-                        }),
-                      ),
-                    )
-                  : null,
+              onChanged: (value) {
+                if (value != null) setState(() => _paidBy = value);
+              },
             ),
 
-          if (preview.failure != null)
-            Padding(
-              padding: const EdgeInsets.only(top: kSpace),
-              child: Text(
-                _failureCopy(preview.failure!),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
+            const Divider(height: kSpace * 5),
+            Text('How often', style: theme.textTheme.titleMedium),
+            const SizedBox(height: kSpace * 1.5),
+
+            SegmentedButton<RecurrenceFrequency>(
+              segments: const [
+                ButtonSegment(
+                  value: RecurrenceFrequency.weekly,
+                  label: Text('Weekly'),
                 ),
+                ButtonSegment(
+                  value: RecurrenceFrequency.monthly,
+                  label: Text('Monthly'),
+                ),
+                ButtonSegment(
+                  value: RecurrenceFrequency.yearly,
+                  label: Text('Yearly'),
+                ),
+              ],
+              selected: {_frequency},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  setState(() => _frequency = selection.first),
+            ),
+            const SizedBox(height: kSpace * 2),
+
+            // Stacked rather than side by side: at phone width the two fields
+            // together overflow, and at 200% text they have no chance.
+            DropdownButtonFormField<int>(
+              initialValue: _interval,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Every'),
+              items: [
+                for (var i = 1; i <= 12; i++)
+                  DropdownMenuItem(
+                    value: i,
+                    child: Text(
+                      i == 1
+                          ? '1 ${_unit(_frequency)}'
+                          : '$i ${_unit(_frequency)}s',
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _interval = value);
+              },
+            ),
+            const SizedBox(height: kSpace * 2),
+            _DateField(
+              label: 'Starting',
+              date: _nextRun,
+              onChanged: (value) => setState(() => _nextRun = value),
+            ),
+
+            if (_frequency == RecurrenceFrequency.monthly) ...[
+              const SizedBox(height: kSpace),
+              Text(
+                'Runs on the ${_nextRun.day}${_ordinal(_nextRun.day)} each month. '
+                'In a shorter month it moves to the last day.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: kSpace * 2),
+            _DateField(
+              label: 'Ends on',
+              date: _endsOn,
+              optional: true,
+              onChanged: (value) => setState(() => _endsOn = value),
+              onCleared: () => setState(() => _endsOn = null),
+            ),
+
+            const Divider(height: kSpace * 5),
+            Text('Split', style: theme.textTheme.titleMedium),
+            const SizedBox(height: kSpace * 1.5),
+
+            // No Items segment: a template cannot be itemized (spec §5.1).
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<SplitMode>(
+                segments: const [
+                  ButtonSegment(value: SplitMode.equal, label: Text('Equal')),
+                  ButtonSegment(value: SplitMode.exact, label: Text('Exact')),
+                  ButtonSegment(value: SplitMode.percent, label: Text('%')),
+                  ButtonSegment(value: SplitMode.shares, label: Text('Shares')),
+                ],
+                selected: {_mode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) => setState(() {
+                  _mode = selection.first;
+                  _inputs.clear();
+                }),
               ),
             ),
 
-          const SizedBox(height: kSpace * 4),
-        ],
+            for (final member in _ordered)
+              CheckboxListTile(
+                value: _selected.contains(member.userId),
+                onChanged: (_) => setState(() {
+                  if (!_selected.remove(member.userId)) {
+                    _selected.add(member.userId);
+                  }
+                  _inputs.remove(member.userId);
+                }),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(member.displayName),
+                subtitle: preview.result == null
+                    ? null
+                    : Text(preview.result!.amountFor(member.userId).format()),
+                secondary:
+                    _selected.contains(member.userId) &&
+                        _mode != SplitMode.equal
+                    ? SizedBox(
+                        width: 100,
+                        child: TextField(
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textAlign: TextAlign.end,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            prefixText: _mode == SplitMode.exact ? '₱' : null,
+                            suffixText: switch (_mode) {
+                              SplitMode.percent => '%',
+                              SplitMode.shares => '×',
+                              _ => null,
+                            },
+                          ),
+                          onChanged: (text) => setState(() {
+                            final parsed = Money.tryParse(text)?.centavos;
+                            if (parsed == null) {
+                              _inputs.remove(member.userId);
+                            } else {
+                              _inputs[member.userId] = _mode == SplitMode.shares
+                                  ? parsed * 10
+                                  : parsed;
+                            }
+                          }),
+                        ),
+                      )
+                    : null,
+              ),
+
+            if (preview.failure != null)
+              Padding(
+                padding: const EdgeInsets.only(top: kSpace),
+                child: Text(
+                  _failureCopy(preview.failure!),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+
+            const SizedBox(height: kSpace * 4),
+          ],
+        ),
       ),
     );
   }
 
   static String _unit(RecurrenceFrequency frequency) => switch (frequency) {
-        RecurrenceFrequency.weekly => 'week',
-        RecurrenceFrequency.monthly => 'month',
-        RecurrenceFrequency.yearly => 'year',
-      };
+    RecurrenceFrequency.weekly => 'week',
+    RecurrenceFrequency.monthly => 'month',
+    RecurrenceFrequency.yearly => 'year',
+  };
 
   static String _ordinal(int day) {
     if (day >= 11 && day <= 13) return 'th';
@@ -417,16 +433,13 @@ class _FormState extends ConsumerState<_Form> {
   }
 
   static String _failureCopy(SplitFailure failure) => switch (failure) {
-        SplitFailure.noParticipants => 'Pick at least one person.',
-        SplitFailure.invalidTotal => 'Enter the amount first.',
-        SplitFailure.exactSumMismatch =>
-          "The amounts don't add up to the total.",
-        SplitFailure.percentSumMismatch =>
-          'The percentages must add up to 100%.',
-        SplitFailure.nonPositiveWeight =>
-          'Every share has to be more than zero.',
-        _ => 'Check the split.',
-      };
+    SplitFailure.noParticipants => 'Pick at least one person.',
+    SplitFailure.invalidTotal => 'Enter the amount first.',
+    SplitFailure.exactSumMismatch => "The amounts don't add up to the total.",
+    SplitFailure.percentSumMismatch => 'The percentages must add up to 100%.',
+    SplitFailure.nonPositiveWeight => 'Every share has to be more than zero.',
+    _ => 'Check the split.',
+  };
 
   Future<void> _save() async {
     final draft = _draft();

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +13,7 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 480;
 
     return Scaffold(
       bottomNavigationBar: const SafeArea(top: false, child: TermsNotice()),
@@ -25,22 +27,37 @@ class WelcomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        const BrandMark(size: 32),
-                        const SizedBox(width: 10),
-                        Text('Hati', style: theme.textTheme.titleLarge),
-                      ],
-                    ),
+                    if (kIsWeb)
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BrandWordmark(width: 128),
+                      )
+                    else
+                      Row(
+                        children: [
+                          const BrandMark(size: 32),
+                          const SizedBox(width: 10),
+                          Text('Hati', style: theme.textTheme.titleLarge),
+                        ],
+                      ),
                     const SizedBox(height: kSpace * 4),
                     Text(
-                      'Split the bill.\nKeep the barkada.',
-                      style: theme.textTheme.headlineLarge,
+                      kIsWeb
+                          ? 'Split expenses.\nStay connected.'
+                          : 'Split the bill.\nKeep the barkada.',
+                      style: kIsWeb
+                          ? (compact
+                                ? theme.textTheme.displaySmall
+                                : theme.textTheme.displayLarge)
+                          : theme.textTheme.headlineLarge,
                     ),
                     const SizedBox(height: kSpace * 1.5),
                     Text(
-                      'Hati works out who owes what, shows them your GCash '
-                      'or Maya QR, and keeps track until everyone is square.',
+                      kIsWeb
+                          ? 'See who owes what, share your payment QR, and '
+                                'keep track until everyone is settled.'
+                          : 'Hati works out who owes what, shows them your GCash '
+                                'or Maya QR, and keeps track until everyone is square.',
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

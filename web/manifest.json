@@ -1,13 +1,12 @@
 {
-  "name": "Hati",
-  "short_name": "Hati",
-  "description": "Split the bill. Keep the barkada.",
+  "name": "hati",
+  "short_name": "hati",
+  "description": "Split expenses. Stay connected.",
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#F6F5F3",
-  "theme_color": "#0F766E",
+  "background_color": "#0B5D4B",
+  "theme_color": "#0B5D4B",
   "prefer_related_applications": false,
   "icons": [
     { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },

@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/web_layout.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../../core/widgets/avatar_stack.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../../../activity/presentation/activity_controller.dart';
@@ -13,6 +16,7 @@ import '../../../bills/presentation/widgets/bills_tab.dart';
 import '../../domain/group_models.dart';
 import '../groups_controller.dart';
 import '../widgets/invite_sheet.dart';
+import 'groups_list_screen.dart';
 
 /// Group detail (spec §10). The Bills and Balances tabs fill in at M4 and the
 /// Activity feed at M7; the structure is here so those land as content, not
@@ -48,14 +52,37 @@ class GroupDetailScreen extends ConsumerWidget {
             ),
           );
         }
-        return _Loaded(group: group);
+        if (!kIsWeb) return _Loaded(group: group);
+        return LayoutBuilder(
+          builder: (_, constraints) {
+            return ContentWidth(
+              maxWidth: WebLayout.maxContent,
+              child: Row(
+                children: [
+                  if (constraints.maxWidth >=
+                      WebLayout.workspaceBreakpoint) ...[
+                    SizedBox(
+                      width: 304,
+                      child: GroupsListScreen(selectedId: group.id),
+                    ),
+                    const VerticalDivider(width: 1),
+                  ],
+                  Expanded(
+                    key: const ValueKey('group-detail'),
+                    child: _Loaded(key: ValueKey(group.id), group: group),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
       },
     );
   }
 }
 
 class _Loaded extends ConsumerWidget {
-  const _Loaded({required this.group});
+  const _Loaded({required this.group, super.key});
 
   final GroupSummary group;
 
@@ -69,7 +96,7 @@ class _Loaded extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        floatingActionButton: group.isArchived
+        floatingActionButton: kIsWeb || group.isArchived
             ? null
             : FloatingActionButton.extended(
                 onPressed: () => context.push(Routes.addBill(group.id)),
@@ -77,6 +104,13 @@ class _Loaded extends ConsumerWidget {
                 label: const Text('Add bill'),
               ),
         appBar: AppBar(
+          leading: kIsWeb
+              ? BackButton(
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(Routes.groups),
+                )
+              : null,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -162,16 +196,52 @@ class _Loaded extends ConsumerWidget {
               ],
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Bills'),
-              Tab(text: 'Balances'),
-              Tab(text: 'Activity'),
-            ],
-          ),
+          bottom: kIsWeb
+              ? null
+              : const TabBar(
+                  tabs: [
+                    Tab(text: 'Bills'),
+                    Tab(text: 'Balances'),
+                    Tab(text: 'Activity'),
+                  ],
+                ),
         ),
         body: Column(
           children: [
+            if (kIsWeb)
+              Material(
+                color: theme.colorScheme.surface,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!group.isArchived)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.icon(
+                            onPressed: () =>
+                                context.push(Routes.addBill(group.id)),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Add bill'),
+                          ),
+                        ),
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        child: Text('Archived group'),
+                      ),
+                    const TabBar(
+                      tabs: [
+                        Tab(text: 'Bills'),
+                        Tab(text: 'Balances'),
+                        Tab(text: 'Activity'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             Expanded(
               child: TabBarView(
                 children: [

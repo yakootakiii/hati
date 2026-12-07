@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -30,6 +31,9 @@ import '../features/profile/presentation/screens/appearance_screen.dart';
 import '../features/profile/presentation/screens/delete_account_screen.dart';
 import '../features/profile/presentation/screens/payment_methods_screen.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
+
+import 'theme/web_layout.dart';
+import 'web_workspace_shell.dart';
 
 part 'router.g.dart';
 
@@ -124,6 +128,115 @@ GoRouter router(Ref ref) {
   final refresh = StreamListenable(repository.changes);
   ref.onDispose(refresh.dispose);
 
+  final workspaceRoutes = <RouteBase>[
+    GoRoute(
+      path: Routes.createGroup,
+      builder: (_, _) => const CreateGroupScreen(),
+    ),
+    GoRoute(
+      path: Routes.groupDetailPath,
+      builder: (_, state) =>
+          GroupDetailScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.groupMembersPath,
+      builder: (_, state) =>
+          MembersScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.addBillPath,
+      builder: (_, state) =>
+          AddEditBillScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.editBillPath,
+      builder: (_, state) => AddEditBillScreen(
+        groupId: state.pathParameters['groupId']!,
+        billId: state.pathParameters['billId'],
+      ),
+    ),
+    // Declared before the :templateId route so "new" is not read as an id.
+    GoRoute(
+      path: Routes.groupSettingsPath,
+      builder: (_, state) =>
+          GroupSettingsScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.addRecurringPath,
+      builder: (_, state) =>
+          RecurringFormScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.recurringPath,
+      builder: (_, state) =>
+          RecurringBillsScreen(groupId: state.pathParameters['groupId']!),
+    ),
+    GoRoute(
+      path: Routes.editRecurringPath,
+      builder: (_, state) => RecurringFormScreen(
+        groupId: state.pathParameters['groupId']!,
+        templateId: state.pathParameters['templateId'],
+      ),
+    ),
+    GoRoute(
+      path: Routes.billDetailPath,
+      // The bill card opens into its detail (spec §11).
+      pageBuilder: (_, state) => fadeThroughPage(
+        key: state.pageKey,
+        child: BillDetailScreen(billId: state.pathParameters['billId']!),
+      ),
+    ),
+    GoRoute(
+      path: Routes.paymentMethods,
+      builder: (_, _) => const PaymentMethodsScreen(),
+    ),
+    GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
+    GoRoute(
+      path: Routes.notifications,
+      builder: (_, _) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: Routes.appearance,
+      builder: (_, _) => const AppearanceScreen(),
+    ),
+    GoRoute(
+      path: Routes.deleteAccount,
+      builder: (_, _) => const DeleteAccountScreen(),
+    ),
+    GoRoute(
+      path: Routes.notificationPrefs,
+      builder: (_, _) => const NotificationPrefsScreen(),
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (_, _, shell) => _HomeShell(shell: shell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.groups,
+              builder: (_, _) => const GroupsListScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: Routes.activity,
+              builder: (_, _) => const ActivityScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+  ];
+
+  if (kIsWeb) GoRouter.optionURLReflectsImperativeAPIs = true;
+
   return GoRouter(
     initialLocation: Routes.home,
     refreshListenable: refresh,
@@ -160,18 +273,9 @@ GoRouter router(Ref ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: Routes.welcome,
-        builder: (_, _) => const WelcomeScreen(),
-      ),
-      GoRoute(
-        path: Routes.login,
-        builder: (_, _) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: Routes.signUp,
-        builder: (_, _) => const SignUpScreen(),
-      ),
+      GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
+      GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(path: Routes.signUp, builder: (_, _) => const SignUpScreen()),
       GoRoute(
         path: Routes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
@@ -180,14 +284,8 @@ GoRouter router(Ref ref) {
         path: Routes.verifyEmail,
         builder: (_, _) => const VerifyEmailScreen(),
       ),
-      GoRoute(
-        path: Routes.terms,
-        builder: (_, _) => const TermsScreen(),
-      ),
-      GoRoute(
-        path: Routes.privacy,
-        builder: (_, _) => const PrivacyScreen(),
-      ),
+      GoRoute(path: Routes.terms, builder: (_, _) => const TermsScreen()),
+      GoRoute(path: Routes.privacy, builder: (_, _) => const PrivacyScreen()),
       GoRoute(
         path: Routes.resetPassword,
         builder: (_, _) => const ResetPasswordScreen(),
@@ -197,117 +295,14 @@ GoRouter router(Ref ref) {
         builder: (_, state) =>
             JoinGroupScreen(token: state.pathParameters['token']!),
       ),
-      // Outside the shell, so the bottom bar is hidden while drilling in.
-      GoRoute(
-        path: Routes.createGroup,
-        builder: (_, _) => const CreateGroupScreen(),
-      ),
-      GoRoute(
-        path: Routes.groupDetailPath,
-        builder: (_, state) =>
-            GroupDetailScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.groupMembersPath,
-        builder: (_, state) =>
-            MembersScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.addBillPath,
-        builder: (_, state) =>
-            AddEditBillScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.editBillPath,
-        builder: (_, state) => AddEditBillScreen(
-          groupId: state.pathParameters['groupId']!,
-          billId: state.pathParameters['billId'],
-        ),
-      ),
-      // Declared before the :templateId route so "new" is not read as an id.
-      GoRoute(
-        path: Routes.groupSettingsPath,
-        builder: (_, state) =>
-            GroupSettingsScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.addRecurringPath,
-        builder: (_, state) =>
-            RecurringFormScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.recurringPath,
-        builder: (_, state) =>
-            RecurringBillsScreen(groupId: state.pathParameters['groupId']!),
-      ),
-      GoRoute(
-        path: Routes.editRecurringPath,
-        builder: (_, state) => RecurringFormScreen(
-          groupId: state.pathParameters['groupId']!,
-          templateId: state.pathParameters['templateId'],
-        ),
-      ),
-      GoRoute(
-        path: Routes.billDetailPath,
-        // The bill card opens into its detail (spec §11).
-        pageBuilder: (_, state) => fadeThroughPage(
-          key: state.pageKey,
-          child: BillDetailScreen(billId: state.pathParameters['billId']!),
-        ),
-      ),
-      GoRoute(
-        path: Routes.paymentMethods,
-        builder: (_, _) => const PaymentMethodsScreen(),
-      ),
-      GoRoute(
-        path: Routes.profile,
-        builder: (_, _) => const ProfileScreen(),
-      ),
-      GoRoute(
-        path: Routes.notifications,
-        builder: (_, _) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: Routes.appearance,
-        builder: (_, _) => const AppearanceScreen(),
-      ),
-      GoRoute(
-        path: Routes.deleteAccount,
-        builder: (_, _) => const DeleteAccountScreen(),
-      ),
-      GoRoute(
-        path: Routes.notificationPrefs,
-        builder: (_, _) => const NotificationPrefsScreen(),
-      ),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => _HomeShell(shell: shell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.home,
-                builder: (_, _) => const HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.groups,
-                builder: (_, _) => const GroupsListScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.activity,
-                builder: (_, _) => const ActivityScreen(),
-              ),
-            ],
-          ),
-        ],
-      ),
+      if (kIsWeb)
+        ShellRoute(
+          builder: (_, state, child) =>
+              WebWorkspaceShell(path: state.uri.path, child: child),
+          routes: workspaceRoutes,
+        )
+      else
+        ...workspaceRoutes,
     ],
   );
 }
@@ -366,7 +361,11 @@ class _HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final width = MediaQuery.sizeOf(context).width;
+    if (kIsWeb && width >= WebLayout.railBreakpoint) {
+      return Scaffold(body: shell);
+    }
+    final wide = !kIsWeb && width >= 840;
 
     if (wide) {
       return Scaffold(

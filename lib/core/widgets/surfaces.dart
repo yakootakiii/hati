@@ -1,17 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../app/theme/web_layout.dart';
 
 /// Rows that belong together, on one surface with hairline dividers — instead
 /// of a separate card for every row (DECISIONS D-59).
 class ListGroup extends StatelessWidget {
-  const ListGroup({
-    required this.children,
-    this.dividerIndent = 16,
-    super.key,
-  });
+  const ListGroup({required this.children, this.dividerIndent = 16, super.key});
 
   final List<Widget> children;
 
@@ -70,9 +68,11 @@ class SectionHeader extends StatelessWidget {
               header: true,
               child: Text(
                 title,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: kIsWeb
+                    ? theme.textTheme.titleLarge
+                    : theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
               ),
             ),
           ),
@@ -96,11 +96,11 @@ class StatusLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = style ?? Theme.of(context).textTheme.bodySmall;
 
-    final resolved =
-        base?.copyWith(color: color, fontWeight: FontWeight.w500);
+    final resolved = base?.copyWith(color: color, fontWeight: FontWeight.w500);
     final lineHeight =
-        (resolved?.fontSize ?? 13) * (resolved?.height ?? 1.4) *
-            MediaQuery.textScalerOf(context).scale(1);
+        (resolved?.fontSize ?? 13) *
+        (resolved?.height ?? 1.4) *
+        MediaQuery.textScalerOf(context).scale(1);
 
     // The text is plain (and wraps on a narrow row); the dot sits in its
     // left padding, centred on the first line.
@@ -215,8 +215,27 @@ class ContentWidth extends StatelessWidget {
   }
 }
 
-/// The Hati mark from the app icon: a disc cut in two, the halves slid past
-/// each other along the cut (DECISIONS D-54).
+/// The approved lowercase web wordmark, tinted for the current theme.
+///
+/// The alpha masks come from the original navy raster in the rebrand pack.
+class BrandWordmark extends StatelessWidget {
+  const BrandWordmark({this.width = 112, super.key});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/brand/wordmark-mask.png',
+      width: width,
+      height: width * 348 / 814,
+      color: Theme.of(context).colorScheme.primary,
+      semanticLabel: 'hati',
+    );
+  }
+}
+
+/// The approved split-h on web and the original app icon on native.
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 40, this.color, super.key});
 
@@ -225,12 +244,21 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tint = color ?? Theme.of(context).colorScheme.primary;
+    if (kIsWeb) {
+      return Image.asset(
+        'assets/brand/mark-mask.png',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        color: tint,
+        excludeFromSemantics: true,
+      );
+    }
     return ExcludeSemantics(
       child: CustomPaint(
         size: Size.square(size),
-        painter: _BrandMarkPainter(
-          color ?? Theme.of(context).colorScheme.primary,
-        ),
+        painter: _BrandMarkPainter(tint),
       ),
     );
   }
@@ -253,10 +281,7 @@ class _BrandMarkPainter extends CustomPainter {
 
     // Left half, slid down.
     canvas.drawArc(
-      Rect.fromCircle(
-        center: centre.translate(-gap, slide),
-        radius: radius,
-      ),
+      Rect.fromCircle(center: centre.translate(-gap, slide), radius: radius),
       math.pi / 2,
       math.pi,
       true,
@@ -264,10 +289,7 @@ class _BrandMarkPainter extends CustomPainter {
     );
     // Right half, slid up.
     canvas.drawArc(
-      Rect.fromCircle(
-        center: centre.translate(gap, -slide),
-        radius: radius,
-      ),
+      Rect.fromCircle(center: centre.translate(gap, -slide), radius: radius),
       -math.pi / 2,
       math.pi,
       true,
@@ -277,4 +299,178 @@ class _BrandMarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BrandMarkPainter old) => old.color != color;
+}
+
+/// A quiet surface for a section related by task or meaning.
+class Panel extends StatelessWidget {
+  const Panel({
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(padding: padding, child: child),
+  );
+}
+
+/// A stable, nonanimated loading surface without placeholder financial data.
+class SurfacePlaceholder extends StatelessWidget {
+  const SurfacePlaceholder({required this.label, this.height = 84, super.key});
+
+  final String label;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: label,
+      liveRegion: true,
+      child: Panel(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            height: height - 40,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final width in [116.0, 72.0]) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(kRadiusSm),
+                    ),
+                    child: SizedBox(width: width, height: 10),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Constrains the scroll viewport and footer for web forms while leaving
+/// native layouts alone.
+class FormColumn extends StatelessWidget {
+  const FormColumn({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kIsWeb) return child;
+    return Align(
+      alignment: Alignment.topCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: WebLayout.formWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Keeps identity readable next to an exact amount, even in a narrow pane.
+class FinancialRow extends StatelessWidget {
+  const FinancialRow({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.amount,
+    this.status,
+    this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final Widget amount;
+  final Widget? status;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(kRadiusSm),
+                ),
+                child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(16) / 16;
+                  final stacked = constraints.maxWidth < 236 * textScale;
+                  final identity = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(detail, style: secondary),
+                      if (status != null) ...[
+                        const SizedBox(height: 6),
+                        status!,
+                      ],
+                    ],
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [identity, const SizedBox(height: 8), amount],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: identity),
+                      const SizedBox(width: 12),
+                      amount,
+                    ],
+                  );
+                },
+              ),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

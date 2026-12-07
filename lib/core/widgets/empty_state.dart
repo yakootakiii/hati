@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -40,14 +41,18 @@ class EmptyState extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
+                color: kIsWeb
+                    ? theme.colorScheme.primaryContainer
+                    : theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(kRadiusLg),
                 border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: Icon(
                 icon,
                 size: 26,
-                color: theme.colorScheme.onSurfaceVariant,
+                color: kIsWeb
+                    ? theme.colorScheme.onPrimaryContainer
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: kSpace * 2),

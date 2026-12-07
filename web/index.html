@@ -6,27 +6,42 @@
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Split the bill. Keep the barkada.">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="description" content="Split expenses. Stay connected.">
+  <meta name="theme-color" content="#0B5D4B">
 
   <!-- iPhone: "Add to Home Screen" opens Hati full-screen (DECISIONS D-71). -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Hati">
+  <meta name="apple-mobile-web-app-title" content="hati">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
-  <title>Hati</title>
+  <title>hati</title>
 
   <style>
-    /* The brand colour while Flutter loads, instead of a white flash. */
-    html, body { margin: 0; height: 100%; background: #F6F5F3; }
-    @media (prefers-color-scheme: dark) { html, body { background: #0E0E0D; } }
+    html, body { margin: 0; height: 100%; background: #f5f5f7; color-scheme: light; }
+    @media (prefers-color-scheme: dark) { html, body { background: #101211; color-scheme: dark; } }
+    #hati-splash {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #0b5d4b;
+    }
+    #hati-splash img { width: min(160px, 50vw); height: auto; display: block; }
   </style>
 </head>
 <body>
+  <div id="hati-splash" role="status" aria-label="Loading hati">
+    <img src="splash-wordmark.png" alt="" width="408" height="174">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => {
+      document.getElementById('hati-splash').remove();
+    }, { once: true });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

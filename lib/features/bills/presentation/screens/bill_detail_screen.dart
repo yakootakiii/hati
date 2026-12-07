@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/web_layout.dart';
 import '../../../../app/theme/semantic_colors.dart';
 import '../../../../core/images/image_models.dart';
 import '../../../../core/money/money.dart';
@@ -46,9 +48,8 @@ class BillDetailScreen extends ConsumerWidget {
     ref.watch(billRealtimeProvider(billId));
 
     return bill.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => Scaffold(
         appBar: AppBar(),
         body: ErrorRetry(
@@ -85,8 +86,159 @@ class _Loaded extends ConsumerWidget {
         if (payment.isPending) payment.billShareId: payment,
     };
 
+    final expenseTotal = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (kIsWeb) ...[
+          Text('Expense total', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 6),
+        ] else
+          const SizedBox(height: kSpace),
+        FittedBox(
+          alignment: Alignment.centerLeft,
+          fit: BoxFit.scaleDown,
+          child: AmountText(
+            bill.totalAmount,
+            style: theme.textTheme.displaySmall,
+          ),
+        ),
+        const SizedBox(height: kSpace / 2),
+        Text(
+          '${iAmPayer ? 'You' : payerName} paid · '
+          '${DateFormat.yMMMd('en_PH').format(bill.billDate)}',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (bill.notes != null && bill.notes!.isNotEmpty) ...[
+          const SizedBox(height: kSpace * 2),
+          Text(bill.notes!, style: theme.textTheme.bodyMedium),
+        ],
+      ],
+    );
+    final details = <Widget>[
+      if (bill.isVoid)
+        const Padding(
+          padding: EdgeInsets.only(bottom: kSpace * 2),
+          child: InfoNote(icon: Icons.block, message: 'This bill was voided.'),
+        ),
+
+      if (kIsWeb) Panel(child: expenseTotal) else expenseTotal,
+
+      if (bill.attachments.isNotEmpty) ...[
+        const SizedBox(height: kSpace * 3),
+        SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: bill.attachments.length,
+            separatorBuilder: (_, _) => const SizedBox(width: kSpace * 1.5),
+            itemBuilder: (_, index) {
+              final attachment = bill.attachments[index];
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(kRadiusMd),
+                child: AttachmentImage(
+                  bucket: StorageBucket.billReceipts,
+                  path: attachment.path,
+                  width: 96,
+                  height: 96,
+                  semanticLabel:
+                      'Receipt ${index + 1} of ${bill.attachments.length}',
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+
+      if (myShare != null && !bill.isVoid) ...[
+        const SizedBox(height: kSpace * 3),
+        _MyShareCard(
+          bill: bill,
+          share: myShare,
+          isPayer: iAmPayer,
+          payerName: payerName,
+        ),
+      ],
+
+      // Only worth asking while someone still has to pay.
+      if (iAmPayer &&
+          !bill.isVoid &&
+          bill.shares.any((s) => s.userId != bill.paidBy && !s.isSettled)) ...[
+        const SizedBox(height: kSpace * 2),
+        _ReceiveMethodCard(bill: bill),
+      ],
+
+      const SectionHeader('Who owes what'),
+      ListGroup(
+        dividerIndent: 72,
+        children: [
+          for (final share in bill.shares)
+            _ShareRow(
+              bill: bill,
+              share: share,
+              name: share.userId == currentUserId
+                  ? 'You'
+                  : names[share.userId] ?? 'Someone',
+              avatarPath: avatars[share.userId],
+              isPayer: share.userId == bill.paidBy,
+              // Only the payer decides on a claim or records cash
+              // (spec §14).
+              viewerIsPayer: iAmPayer && !bill.isVoid,
+              pendingPayment: pendingByShare[share.id],
+            ),
+        ],
+      ),
+
+      if (bill.items.isNotEmpty) ...[
+        const SectionHeader('Items'),
+        ListGroup(
+          children: [
+            for (final item in bill.items)
+              ListTile(
+                title: Text(item.name),
+                subtitle: Text(
+                  item.assignees.map((id) => names[id] ?? 'Someone').join(', '),
+                ),
+                trailing: AmountText(
+                  item.amount,
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            if (!bill.extras.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: kSpace,
+                ),
+                child: Column(
+                  children: [
+                    if (bill.extras.serviceCharge > 0)
+                      _ExtraRow('Service charge', bill.extras.serviceCharge),
+                    if (bill.extras.tax > 0) _ExtraRow('Tax', bill.extras.tax),
+                    if (bill.extras.discount > 0)
+                      _ExtraRow('Discount', -bill.extras.discount),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    ];
+    final comments = CommentThread(
+      billId: bill.id,
+      currentUserId: currentUserId,
+    );
+
     return Scaffold(
       appBar: AppBar(
+        leading: kIsWeb
+            ? BackButton(
+                onPressed: () => context.canPop()
+                    ? context.pop()
+                    : context.go(Routes.groupDetail(bill.groupId)),
+              )
+            : null,
         title: Text(bill.title, overflow: TextOverflow.ellipsis),
         actions: [
           PopupMenuButton<String>(
@@ -105,145 +257,45 @@ class _Loaded extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: kPagePadding,
+        key: PageStorageKey('bill-${bill.id}'),
+        padding: kIsWeb ? WebLayout.gutters(context) : kPagePadding,
         children: [
-          if (bill.isVoid)
-            const Padding(
-              padding: EdgeInsets.only(bottom: kSpace * 2),
-              child: InfoNote(
-                icon: Icons.block,
-                message: 'This bill was voided.',
-              ),
-            ),
-
-          const SizedBox(height: kSpace),
-          AmountText(
-            bill.totalAmount,
-            style: theme.textTheme.displaySmall,
-          ),
-          const SizedBox(height: kSpace / 2),
-          Text(
-            '${iAmPayer ? 'You' : payerName} paid · '
-            '${DateFormat.yMMMd('en_PH').format(bill.billDate)}',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (bill.notes != null && bill.notes!.isNotEmpty) ...[
-            const SizedBox(height: kSpace * 2),
-            Text(bill.notes!, style: theme.textTheme.bodyMedium),
-          ],
-
-          if (bill.attachments.isNotEmpty) ...[
-            const SizedBox(height: kSpace * 3),
-            SizedBox(
-              height: 96,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: bill.attachments.length,
-                separatorBuilder: (_, _) => const SizedBox(width: kSpace * 1.5),
-                itemBuilder: (_, index) {
-                  final attachment = bill.attachments[index];
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(kRadiusMd),
-                    child: AttachmentImage(
-                      bucket: StorageBucket.billReceipts,
-                      path: attachment.path,
-                      width: 96,
-                      height: 96,
-                      semanticLabel:
-                          'Receipt ${index + 1} of ${bill.attachments.length}',
-                    ),
+          if (kIsWeb)
+            ContentWidth(
+              maxWidth: 1160,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 24.0;
+                  final wide =
+                      constraints.maxWidth >= 830 &&
+                      MediaQuery.textScalerOf(context).scale(16) <= 22;
+                  final width = constraints.maxWidth;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      SizedBox(
+                        width: wide ? (width - gap) * .6 : width,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: details,
+                        ),
+                      ),
+                      SizedBox(
+                        width: wide ? (width - gap) * .4 : width,
+                        child: Panel(child: comments),
+                      ),
+                    ],
                   );
                 },
               ),
-            ),
-          ],
-
-          if (myShare != null && !bill.isVoid) ...[
+            )
+          else ...[
+            ...details,
             const SizedBox(height: kSpace * 3),
-            _MyShareCard(
-              bill: bill,
-              share: myShare,
-              isPayer: iAmPayer,
-              payerName: payerName,
-            ),
+            comments,
+            const SizedBox(height: kSpace * 4),
           ],
-
-          // Only worth asking while someone still has to pay.
-          if (iAmPayer &&
-              !bill.isVoid &&
-              bill.shares.any((s) => s.userId != bill.paidBy && !s.isSettled)) ...[
-            const SizedBox(height: kSpace * 2),
-            _ReceiveMethodCard(bill: bill),
-          ],
-
-          const SectionHeader('Who owes what'),
-          ListGroup(
-            dividerIndent: 72,
-            children: [
-              for (final share in bill.shares)
-                _ShareRow(
-                  bill: bill,
-                  share: share,
-                  name: share.userId == currentUserId
-                      ? 'You'
-                      : names[share.userId] ?? 'Someone',
-                  avatarPath: avatars[share.userId],
-                  isPayer: share.userId == bill.paidBy,
-                  // Only the payer decides on a claim or records cash
-                  // (spec §14).
-                  viewerIsPayer: iAmPayer && !bill.isVoid,
-                  pendingPayment: pendingByShare[share.id],
-                ),
-            ],
-          ),
-
-          if (bill.items.isNotEmpty) ...[
-            const SectionHeader('Items'),
-            ListGroup(
-              children: [
-                for (final item in bill.items)
-                  ListTile(
-                    title: Text(item.name),
-                    subtitle: Text(
-                      item.assignees
-                          .map((id) => names[id] ?? 'Someone')
-                          .join(', '),
-                    ),
-                    trailing: AmountText(
-                      item.amount,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                if (!bill.extras.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: kSpace,
-                    ),
-                    child: Column(
-                      children: [
-                        if (bill.extras.serviceCharge > 0)
-                          _ExtraRow(
-                            'Service charge',
-                            bill.extras.serviceCharge,
-                          ),
-                        if (bill.extras.tax > 0)
-                          _ExtraRow('Tax', bill.extras.tax),
-                        if (bill.extras.discount > 0)
-                          _ExtraRow('Discount', -bill.extras.discount),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-
-          const SizedBox(height: kSpace * 3),
-          CommentThread(billId: bill.id, currentUserId: currentUserId),
-
-          const SizedBox(height: kSpace * 4),
         ],
       ),
     );
@@ -358,8 +410,9 @@ class _ReceiveMethodCard extends ConsumerWidget {
                     DropdownMenuEntry<String?>(
                       value: method.id,
                       label: method.displayLabel,
-                      trailingIcon:
-                          method.hasQr ? const Icon(Icons.qr_code_2) : null,
+                      trailingIcon: method.hasQr
+                          ? const Icon(Icons.qr_code_2)
+                          : null,
                     ),
                 ],
               ),
@@ -369,7 +422,7 @@ class _ReceiveMethodCard extends ConsumerWidget {
                 effective == null
                     ? 'They can scan the QR of any wallet you have added.'
                     : 'They will only see your ${effective.displayLabel} '
-                        'details.',
+                          'details.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -513,6 +566,95 @@ class _ShareRow extends ConsumerWidget {
       _ => (money.owe, 'Unpaid'),
     };
 
+    final actions = <Widget>[
+      if (viewerIsPayer && !isPayer && pendingPayment != null) ...[
+        FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            visualDensity: VisualDensity.compact,
+          ),
+          onPressed: () => PaymentReviewSheet.show(
+            context,
+            payment: pendingPayment!,
+            billId: bill.id,
+            groupId: bill.groupId,
+            debtorName: name,
+          ),
+          child: const Text('Review'),
+        ),
+      ] else if (viewerIsPayer && !isPayer && share.isUnpaid) ...[
+        PopupMenuButton<String>(
+          tooltip: 'Options for $name',
+          onSelected: (value) => value == 'cash'
+              ? _recordCash(context, ref)
+              : _nudge(context, ref),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'cash', child: Text('Record cash')),
+            PopupMenuItem(value: 'nudge', child: Text('Nudge')),
+          ],
+        ),
+      ],
+    ];
+    if (kIsWeb) {
+      return Semantics(
+        label: '$name, ${share.amount.format()}, $label',
+        container: true,
+        explicitChildNodes: true,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              UserAvatar(displayName: name, avatarPath: avatarPath),
+              const SizedBox(width: 12),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final identity = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 4),
+                        StatusLabel(label, color: colour),
+                      ],
+                    );
+                    final amount = AmountText(
+                      share.amount,
+                      style: theme.textTheme.titleSmall,
+                    );
+                    if (constraints.maxWidth < 310 ||
+                        MediaQuery.textScalerOf(context).scale(16) > 22) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          identity,
+                          const SizedBox(height: 8),
+                          amount,
+                          ...actions,
+                        ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: identity),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [amount, ...actions],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Semantics(
       label: '$name, ${share.amount.format()}, $label',
       excludeSemantics: true,
@@ -528,36 +670,8 @@ class _ShareRow extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             AmountText(share.amount, style: theme.textTheme.titleSmall),
-            if (viewerIsPayer && !isPayer && pendingPayment != null) ...[
-              const SizedBox(width: kSpace),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(48, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: () => PaymentReviewSheet.show(
-                  context,
-                  payment: pendingPayment!,
-                  billId: bill.id,
-                  groupId: bill.groupId,
-                  debtorName: name,
-                ),
-                child: const Text('Review'),
-              ),
-            ] else if (viewerIsPayer && !isPayer && share.isUnpaid) ...[
-              const SizedBox(width: kSpace),
-              PopupMenuButton<String>(
-                tooltip: 'Options for $name',
-                onSelected: (value) => value == 'cash'
-                    ? _recordCash(context, ref)
-                    : _nudge(context, ref),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'cash', child: Text('Record cash')),
-                  PopupMenuItem(value: 'nudge', child: Text('Nudge')),
-                ],
-              ),
-            ],
+            if (actions.isNotEmpty) const SizedBox(width: kSpace),
+            ...actions,
           ],
         ),
       ),
@@ -569,10 +683,7 @@ class _ShareRow extends ConsumerWidget {
     final actions = ref.read(notificationActionsProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
 
-    final ok = await actions.nudge(
-      billShareId: share.id,
-      billId: bill.id,
-    );
+    final ok = await actions.nudge(billShareId: share.id, billId: bill.id);
 
     messenger.showSnackBar(
       SnackBar(
@@ -643,8 +754,8 @@ class _ExtraRow extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           AmountText(
             Money(centavos),

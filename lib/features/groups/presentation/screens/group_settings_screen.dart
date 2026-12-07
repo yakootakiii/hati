@@ -7,6 +7,7 @@ import '../../../../core/images/attachment_storage.dart';
 import '../../../../core/images/image_models.dart';
 import '../../../../core/images/image_service.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../../core/widgets/image_widgets.dart';
 import '../../domain/group_models.dart';
 import '../groups_controller.dart';
@@ -76,77 +77,79 @@ class _SettingsState extends ConsumerState<_Settings> {
     // read-only for everyone else rather than failing on save.
     final canEdit = group.canInvite;
 
-    return ListView(
-      padding: kPagePadding,
-      children: [
-        Center(
-          child: _pendingPhoto != null
-              ? PendingImageThumb(
-                  bytes: _pendingPhoto!.bytes,
-                  size: 120,
-                  onRemove: () => setState(() => _pendingPhoto = null),
-                )
-              : _GroupPhoto(group: group),
-        ),
-        if (canEdit) ...[
-          const SizedBox(height: kSpace),
+    return FormColumn(
+      child: ListView(
+        padding: kPagePadding,
+        children: [
           Center(
-            child: TextButton.icon(
-              onPressed: _pickPhoto,
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(
-                group.photoPath == null ? 'Add a photo' : 'Change photo',
+            child: _pendingPhoto != null
+                ? PendingImageThumb(
+                    bytes: _pendingPhoto!.bytes,
+                    size: 120,
+                    onRemove: () => setState(() => _pendingPhoto = null),
+                  )
+                : _GroupPhoto(group: group),
+          ),
+          if (canEdit) ...[
+            const SizedBox(height: kSpace),
+            Center(
+              child: TextButton.icon(
+                onPressed: _pickPhoto,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(
+                  group.photoPath == null ? 'Add a photo' : 'Change photo',
+                ),
               ),
             ),
+          ],
+
+          const SizedBox(height: kSpace * 3),
+          TextField(
+            controller: _name,
+            enabled: canEdit,
+            textCapitalization: TextCapitalization.words,
+            maxLength: 80,
+            decoration: const InputDecoration(labelText: 'Group name'),
+          ),
+
+          if (_error != null) ...[
+            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            const SizedBox(height: kSpace),
+          ],
+
+          if (canEdit)
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: _busy
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save changes'),
+            )
+          else
+            Text(
+              'Only an owner or admin can change these.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+
+          const Divider(height: kSpace * 5),
+          SwitchListTile(
+            value: group.isArchived,
+            onChanged: canEdit ? (value) => _setArchived(value) : null,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Archived'),
+            subtitle: const Text(
+              'Moves it out of the way. Nobody is removed and no bills change.',
+            ),
           ),
         ],
-
-        const SizedBox(height: kSpace * 3),
-        TextField(
-          controller: _name,
-          enabled: canEdit,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 80,
-          decoration: const InputDecoration(labelText: 'Group name'),
-        ),
-
-        if (_error != null) ...[
-          Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-          const SizedBox(height: kSpace),
-        ],
-
-        if (canEdit)
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: _busy
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Save changes'),
-          )
-        else
-          Text(
-            'Only an owner or admin can change these.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-
-        const Divider(height: kSpace * 5),
-        SwitchListTile(
-          value: group.isArchived,
-          onChanged: canEdit ? (value) => _setArchived(value) : null,
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Archived'),
-          subtitle: const Text(
-            'Moves it out of the way. Nobody is removed and no bills change.',
-          ),
-        ),
-      ],
+      ),
     );
   }
 

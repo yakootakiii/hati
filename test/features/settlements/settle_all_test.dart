@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hati/core/money/money.dart';
@@ -229,7 +230,11 @@ void main() {
       expect(harness.payments.lastArgs['method'], 'gcash');
       expect(harness.storage.uploads, hasLength(1), reason: 'one screenshot');
       expect(
-        find.text('Marked 2 bills as paid — Bea will confirm.'),
+        find.text(
+          kIsWeb
+              ? 'Payment recorded. Awaiting confirmation.'
+              : 'Marked 2 bills as paid — Bea will confirm.',
+        ),
         findsOneWidget,
       );
     });
@@ -317,7 +322,12 @@ void main() {
 
       expect(harness.storage.downloads.single.path, 'bea/qr.png');
       expect(gallery.saved.single, contains('GCash'));
-      expect(find.textContaining('QR saved to your gallery'), findsOneWidget);
+      expect(
+        find.textContaining(
+          kIsWeb ? 'QR downloaded' : 'QR saved to your gallery',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('explains when photo access is refused', (tester) async {
@@ -400,6 +410,18 @@ void main() {
       await _tapVisible(tester, find.text('Wallet or bank'));
 
       final paid = find.widgetWithText(FilledButton, "I've paid");
+      if (paid.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          paid,
+          240,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('settlement-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      }
       await tester.ensureVisible(paid);
       expect(tester.widget<FilledButton>(paid).onPressed, isNull);
     });

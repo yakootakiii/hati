@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hati/features/auth/domain/auth_snapshot.dart';
@@ -7,14 +8,69 @@ import '../../support/app_harness.dart';
 import '../../support/fake_groups_repository.dart';
 
 void main() {
-  testWidgets('the Groups tab offers one clear action when empty (spec §10.1)',
-      (tester) async {
-    final harness = await pumpApp(tester, session: signedIn);
+  testWidgets('web selected group and tab survive narrowing the viewport', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await pumpApp(
+      tester,
+      session: signedInAs('carlo'),
+      groups: FakeGroupsRepository(
+        groups: [
+          const GroupSummary(
+            id: 'wide-group',
+            name: 'Weekend trip',
+            role: 'member',
+            memberCount: 2,
+          ),
+        ],
+      ),
+      surfaceSize: const Size(1280, 800),
+    );
     await harness.go('/groups');
+    expect(find.text('Choose a group'), findsOneWidget);
+    await tester.tap(find.text('Weekend trip'));
+    await tester.pumpAndSettle();
+    expect(
+      harness.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/groups/wide-group',
+    );
+    expect(find.text('Weekend trip'), findsNWidgets(2));
+    await tester.tap(find.text('Balances'));
+    await tester.pumpAndSettle();
+    TabBar tabs() => tester.widget<TabBar>(find.byType(TabBar));
+    expect(
+      DefaultTabController.of(tester.element(find.byWidget(tabs()))).index,
+      1,
+    );
+    tester.view.physicalSize = const Size(390, 800);
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    await tester.pumpAndSettle();
+    expect(
+      harness.router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/groups/wide-group',
+    );
+    expect(find.text('Weekend trip'), findsOneWidget);
+    expect(
+      DefaultTabController.of(tester.element(find.byWidget(tabs()))).index,
+      1,
+    );
+    expect(tester.takeException(), isNull);
+  }, skip: !kIsWeb);
 
-    expect(find.text('No groups yet'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'New group'), findsOneWidget);
-  });
+  testWidgets(
+    'the Groups tab offers one clear action when empty (spec §10.1)',
+    (tester) async {
+      final harness = await pumpApp(tester, session: signedIn);
+      await harness.go('/groups');
+
+      expect(find.text('No groups yet'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'New group'), findsOneWidget);
+    },
+  );
 
   testWidgets('a group card shows its name and member count', (tester) async {
     final harness = await pumpApp(
@@ -41,8 +97,9 @@ void main() {
     expect(find.text('4 members'), findsOneWidget);
   });
 
-  testWidgets('archived groups are tucked into their own section',
-      (tester) async {
+  testWidgets('archived groups are tucked into their own section', (
+    tester,
+  ) async {
     final harness = await pumpApp(
       tester,
       session: signedIn,
@@ -71,8 +128,9 @@ void main() {
   });
 
   group('join screen (spec §8)', () {
-    testWidgets('a valid link shows the group and who invited you',
-        (tester) async {
+    testWidgets('a valid link shows the group and who invited you', (
+      tester,
+    ) async {
       final harness = await pumpApp(tester, session: signedIn);
       await harness.go('/join/good-token');
 
@@ -100,8 +158,9 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Join group'), findsNothing);
     });
 
-    testWidgets('a revoked link says so without naming the group',
-        (tester) async {
+    testWidgets('a revoked link says so without naming the group', (
+      tester,
+    ) async {
       final harness = await pumpApp(
         tester,
         session: signedIn,
@@ -125,9 +184,7 @@ void main() {
         final harness = await pumpApp(
           tester,
           session: signedIn,
-          groups: FakeGroupsRepository(
-            preview: InvitePreview.invalid(reason),
-          ),
+          groups: FakeGroupsRepository(preview: InvitePreview.invalid(reason)),
         );
         await harness.go('/join/bad-token');
 
@@ -148,8 +205,9 @@ void main() {
   });
 
   group('invite deep link through auth (spec §8.1)', () {
-    testWidgets('a signed-out tap is parked at Welcome, then resumed',
-        (tester) async {
+    testWidgets('a signed-out tap is parked at Welcome, then resumed', (
+      tester,
+    ) async {
       final harness = await pumpApp(tester);
 
       await harness.go('/join/stashed-token');

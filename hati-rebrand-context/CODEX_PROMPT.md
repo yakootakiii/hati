@@ -1,0 +1,3 @@
+# Codex task prompt
+
+Implement the Hati visual rebrand in the existing repository. Read `hati-rebrand-context/AGENTS.md`, `HATI_BRAND_GUIDELINES.md`, `assets/ASSET_MANIFEST.json`, and the tokens in that folder before changing code. Inspect the actual approved wordmark and canonical otter reference images. Follow the implementation sequence and acceptance checklist. Preserve existing functionality and use the existing framework. Do not assume this bundle contains the app source. Do not present conceptual app screenshots or cards as actual app features. Do not copy the board layout. Report missing production artwork rather than inventing it. Run available checks and report results accurately. Make the code changes, not merely a redesign proposal.

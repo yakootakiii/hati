@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/widgets/feed_day.dart';
+import '../../../../core/widgets/surfaces.dart';
 import '../../../auth/data/auth_repository.dart';
 import '../../domain/activity_event.dart';
 import '../activity_controller.dart';
@@ -74,20 +77,47 @@ class _ActivityFeedState extends ConsumerState<ActivityFeed> {
         return RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(activityPagerProvider(groupId: widget.groupId));
-            await ref
-                .read(activityPagerProvider(groupId: widget.groupId).future);
+            await ref.read(
+              activityPagerProvider(groupId: widget.groupId).future,
+            );
           },
           child: ListView.separated(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, kIsWeb ? 32 : 96),
             itemCount: list.length,
-            separatorBuilder: (_, _) => const Divider(height: kSpace * 2),
-            itemBuilder: (_, index) => _EventRow(
-              event: list[index],
-              actorIsMe: list[index].actorId != null &&
-                  list[index].actorId == myId,
-              showGroupName: widget.showGroupName,
-            ),
+            separatorBuilder: (_, _) => kIsWeb
+                ? const SizedBox(height: 4)
+                : const Divider(height: kSpace * 2),
+            itemBuilder: (_, index) {
+              final event = list[index];
+              final row = _EventRow(
+                event: event,
+                actorIsMe: event.actorId != null && event.actorId == myId,
+                showGroupName: widget.showGroupName,
+              );
+              if (!kIsWeb) return row;
+              return ContentWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (FeedDay.startsGroup(
+                      event.createdAt,
+                      index == 0 ? null : list[index - 1].createdAt,
+                    ))
+                      FeedDay(date: event.createdAt),
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(kRadiusMd),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: row,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         );
       },
@@ -132,7 +162,11 @@ class _EventRow extends StatelessWidget {
                   Text(
                     [
                       if (showGroupName) event.groupName,
-                      _relative(event.createdAt),
+                      kIsWeb
+                          ? DateFormat.MMMd(
+                              'en_PH',
+                            ).add_jm().format(event.createdAt.toLocal())
+                          : _relative(event.createdAt),
                     ].join(' · '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -148,22 +182,22 @@ class _EventRow extends StatelessWidget {
   }
 
   IconData get _icon => switch (event.kind) {
-        ActivityType.groupCreated => Icons.group_add_outlined,
-        ActivityType.memberJoined => Icons.person_add_alt,
-        ActivityType.memberLeft || ActivityType.memberRemoved =>
-          Icons.person_remove_outlined,
-        ActivityType.billCreated || ActivityType.recurringGenerated =>
-          Icons.receipt_long_outlined,
-        ActivityType.billEdited => Icons.edit_outlined,
-        ActivityType.billVoided => Icons.block,
-        ActivityType.paymentMarked => Icons.payments_outlined,
-        ActivityType.paymentConfirmed => Icons.check_circle_outline,
-        ActivityType.paymentRejected => Icons.error_outline,
-        ActivityType.billSettled => Icons.celebration_outlined,
-        ActivityType.commentAdded => Icons.chat_bubble_outline,
-        ActivityType.recurringCreated => Icons.repeat,
-        ActivityType.unknown => Icons.circle_outlined,
-      };
+    ActivityType.groupCreated => Icons.group_add_outlined,
+    ActivityType.memberJoined => Icons.person_add_alt,
+    ActivityType.memberLeft ||
+    ActivityType.memberRemoved => Icons.person_remove_outlined,
+    ActivityType.billCreated ||
+    ActivityType.recurringGenerated => Icons.receipt_long_outlined,
+    ActivityType.billEdited => Icons.edit_outlined,
+    ActivityType.billVoided => Icons.block,
+    ActivityType.paymentMarked => Icons.payments_outlined,
+    ActivityType.paymentConfirmed => Icons.check_circle_outline,
+    ActivityType.paymentRejected => Icons.error_outline,
+    ActivityType.billSettled => Icons.celebration_outlined,
+    ActivityType.commentAdded => Icons.chat_bubble_outline,
+    ActivityType.recurringCreated => Icons.repeat,
+    ActivityType.unknown => Icons.circle_outlined,
+  };
 
   static String _relative(DateTime when) {
     final local = when.toLocal();

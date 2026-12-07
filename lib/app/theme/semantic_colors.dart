@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'web_brand.dart';
 
 /// Status colours for money (spec §11).
 ///
@@ -39,6 +42,23 @@ class MoneyColors extends ThemeExtension<MoneyColors> {
   /// surface they are drawn on (DECISIONS D-59).
   factory MoneyColors.fromScheme(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
+    if (kIsWeb) {
+      return MoneyColors(
+        owe: isDark ? WebBrand.darkDebt : WebBrand.lightDebt,
+        onOwe: scheme.onError,
+        oweContainer: scheme.errorContainer,
+        owed: scheme.primary,
+        onOwed: scheme.onPrimary,
+        owedContainer: scheme.primaryContainer,
+        pending: isDark ? WebBrand.darkPending : WebBrand.lightPending,
+        onPending: isDark
+            ? WebBrand.darkPendingSurface
+            : WebBrand.lightPendingSurface,
+        pendingContainer: isDark
+            ? WebBrand.darkPendingSurface
+            : WebBrand.lightPendingSurface,
+      );
+    }
     return isDark
         ? const MoneyColors(
             owe: Color(0xFFF97066),
@@ -101,7 +121,11 @@ class MoneyColors extends ThemeExtension<MoneyColors> {
       owedContainer: Color.lerp(owedContainer, other.owedContainer, t)!,
       pending: Color.lerp(pending, other.pending, t)!,
       onPending: Color.lerp(onPending, other.onPending, t)!,
-      pendingContainer: Color.lerp(pendingContainer, other.pendingContainer, t)!,
+      pendingContainer: Color.lerp(
+        pendingContainer,
+        other.pendingContainer,
+        t,
+      )!,
     );
   }
 }
