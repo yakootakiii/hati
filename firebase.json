@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "hati",
     "public": "hosting/public",
     "cleanUrls": true,
     "rewrites": [
@@ -51,6 +52,11 @@
       }
     ],
     "redirects": [
+      {
+        "source": "/",
+        "destination": "/app/",
+        "type": 302
+      },
       {
         "regex": "^/(App|APP|Apps|APPS|apps|webapp|web)(/.*)?$",
         "destination": "/app/",

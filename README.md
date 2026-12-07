@@ -20,7 +20,7 @@ Get the latest Android build from **[Releases](../../releases)**.
 
 The APK is for 64-bit Android phones, which covers nearly every phone from the last several years.
 
-**iPhone or computer?** Use the web app at **[hati-a1a23.web.app/app](https://hati-a1a23.web.app/app/)**. On an iPhone, open it in Safari, tap Share → **Add to Home Screen**, and it opens like an app. (Push notifications aren't on the web version yet.)
+**iPhone or computer?** Use the web app at **[hati.web.app](https://hati.web.app/)**. On an iPhone, open it in Safari, tap Share → **Add to Home Screen**, and it opens like an app. (Push notifications aren't on the web version yet.)
 
 ## What it does
 

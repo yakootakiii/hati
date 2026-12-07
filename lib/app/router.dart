@@ -90,7 +90,7 @@ abstract final class Routes {
       '/groups/$groupId/bills/$billId/edit';
   static String billDetail(String billId) => '/bills/$billId';
 
-  /// Invite deep link (spec §8): `https://hati-a1a23.web.app/join/TOKEN`,
+  /// Invite deep link (spec §8): `https://hati.web.app/join/TOKEN`,
   /// routed here by InviteLinkRouter (DECISIONS D-69).
   static const join = '/join/:token';
 

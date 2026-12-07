@@ -7,7 +7,14 @@ import '../../support/fake_links.dart';
 
 void main() {
   group('inviteTokenFrom (DECISIONS D-69)', () {
-    test('reads the shared link', () {
+    test('reads the new shared link', () {
+      expect(
+        inviteTokenFrom(Uri.parse('https://hati.web.app/join/abc_123-X')),
+        'abc_123-X',
+      );
+    });
+
+    test('continues to read older shared links', () {
       expect(
         inviteTokenFrom(Uri.parse('https://hati-a1a23.web.app/join/abc_123-X')),
         'abc_123-X',

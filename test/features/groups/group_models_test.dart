@@ -6,7 +6,7 @@ void main() {
   group('InviteLink', () {
     test('builds the shareable URL from the token (spec §8)', () {
       const link = InviteLink(id: 'i1', token: 'abc123');
-      expect(link.url, 'https://hati-a1a23.web.app/join/abc123');
+      expect(link.url, 'https://hati.web.app/join/abc123');
     });
 
     test('knows when it is spent', () {

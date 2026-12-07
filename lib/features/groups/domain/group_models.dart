@@ -82,7 +82,7 @@ abstract class InviteLink with _$InviteLink {
 
   /// The canonical shareable URL (spec §8): Firebase Hosting, which Android
   /// verifies belongs to Hati, so tapping it opens the app (DECISIONS D-69).
-  static const String host = 'https://hati-a1a23.web.app';
+  static const String host = 'https://hati.web.app';
 
   String get url => '$host/join/$token';
 

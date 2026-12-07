@@ -11,7 +11,8 @@ part 'invite_links.g.dart';
 /// The invite token in a link Hati was opened with, or null if it is not an
 /// invite (DECISIONS D-69). Two forms:
 ///
-///   `https://hati-a1a23.web.app/join/TOKEN` — the shared link
+///   `https://hati.web.app/join/TOKEN` — the shared link
+///   `https://hati-a1a23.web.app/join/TOKEN` — an older shared link
 ///   `com.hati.hati://join/TOKEN` — the invite page's button
 ///
 /// Auth callbacks (com.hati.hati://auth-callback) are not invites; Supabase
@@ -19,7 +20,8 @@ part 'invite_links.g.dart';
 String? inviteTokenFrom(Uri uri) {
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   final String? token;
-  if (uri.scheme == 'https' && uri.host == 'hati-a1a23.web.app') {
+  if (uri.scheme == 'https' &&
+      (uri.host == 'hati.web.app' || uri.host == 'hati-a1a23.web.app')) {
     token = segments.length == 2 && segments.first == 'join' ? segments[1] : null;
   } else if (uri.scheme == 'com.hati.hati' && uri.host == 'join') {
     token = segments.length == 1 ? segments.single : null;
